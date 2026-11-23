@@ -64,7 +64,12 @@
 @media (orientation: portrait) {
   /* The text runs on under the floating pill, and every list ends clear of it. */
   .shell-main:has(> .intel) { padding-bottom: 0; }
-  .intel { --intel-foot: calc(var(--nav-h) + var(--sp-8) + env(safe-area-inset-bottom) + var(--sp-6)); }
+  .intel { --intel-foot: calc(var(--dock-top) + var(--sp-4) + var(--sp-6)); }
+}
+@media (orientation: landscape) {
+  /* The ground runs on under the floating dock; every view starts clear of it. */
+  .shell-main:has(> .intel) { padding-left: 0; }
+  .intel { padding-left: var(--nav-w); }
 }
 
 .intel-grow { flex: 1; }
@@ -723,7 +728,7 @@
 .intel-selsave svg { width: 16px; height: 16px; }
 @media (orientation: landscape) { .intel-selsave { left: calc(50% + var(--nav-w) / 2); } }
 @media (orientation: portrait) {
-  .intel-selsave { bottom: calc(max(var(--sp-4), calc(env(safe-area-inset-bottom) + var(--sp-2))) + var(--nav-h) + 12px + 56px); }
+  .intel-selsave { bottom: calc(var(--dock-top) + 12px + 56px); }
 }
 
 /* Today is the Reading Queue (INT-55), in today.css. */
@@ -816,7 +821,7 @@
 }
 @media (orientation: landscape) { .intel-note { left: calc(50% + var(--nav-w) / 2); } }
 @media (orientation: portrait) {
-  .intel-note { bottom: calc(max(var(--sp-4), calc(env(safe-area-inset-bottom) + var(--sp-2))) + var(--nav-h) + 12px); }
+  .intel-note { bottom: calc(var(--dock-top) + 12px); }
 }
 @keyframes intel-note-in { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translateX(-50%); } }
 

@@ -69,6 +69,13 @@
 }
 .cin > * { position: relative; z-index: 1; }
 
+/* Landscape: the dark field runs on under the floating dock (the shell's own
+   inset would show the light canvas beside it); the dashboard starts clear. */
+@media (orientation: landscape) {
+  .shell-main:has(> .cin) { padding-left: 0; }
+  .shell-main:has(> .cin) > .cin { padding-left: calc(var(--nav-w) + var(--gap) + 4px); }
+}
+
 /* ───────────────────────────── HEADER ───────────────────────────────── */
 
 .cin-head {
@@ -825,12 +832,12 @@
      padding over, so the pill floats on it. Same content box as before. */
   .shell-main:has(> .cin) { padding-bottom: 0; }
   .shell-main:has(> .cin) > .cin {
-    padding-bottom: calc(var(--gap) + 4px + var(--nav-h) + var(--sp-8) + env(safe-area-inset-bottom));
+    padding-bottom: calc(var(--gap) + 4px + var(--dock-top) + var(--sp-4));
   }
   /* Above the floating pill, centred on the screen. */
   .cin > .cin-note {
     left: 50%;
-    bottom: calc(max(var(--sp-4), calc(env(safe-area-inset-bottom) + var(--sp-2))) + var(--nav-h) + 12px);
+    bottom: calc(var(--dock-top) + 12px);
   }
   .cin-play { left: auto; right: 14px; bottom: 50%; transform: translateY(50%); }
   .cin-pod-foot { padding-left: 0; padding-right: 51px; }
@@ -928,7 +935,7 @@
     position: fixed;
     z-index: 400;
     padding-top: max(var(--sp-4), calc(env(safe-area-inset-top) + var(--sp-2)));
-    padding-bottom: calc(var(--nav-h) + var(--sp-8) + env(safe-area-inset-bottom));
+    padding-bottom: calc(var(--dock-top) + var(--sp-4));
   }
 
   /* Rows fade out under the floating pill instead of cutting across it. */
@@ -937,7 +944,7 @@
     position: fixed;
     left: 0; right: 0; bottom: 0;
     z-index: 2;
-    height: calc(var(--nav-h) + var(--sp-8) + env(safe-area-inset-bottom));
+    height: calc(var(--dock-top) + var(--sp-4));
     background: linear-gradient(180deg, rgba(8, 18, 32, 0) 0%, rgba(8, 18, 32, .86) 62%);
     pointer-events: none;
   }
@@ -960,7 +967,7 @@
     align-content: start;
     overscroll-behavior: contain;
     /* The last row clears the pill. */
-    padding-bottom: calc(var(--gap) + 4px + var(--nav-h) + var(--sp-8) + env(safe-area-inset-bottom));
+    padding-bottom: calc(var(--gap) + 4px + var(--dock-top) + var(--sp-4));
   }
 
   /* A row: mark, copy, status. */

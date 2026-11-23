@@ -77,22 +77,39 @@ colour; everything else is neutral.
   depends on hover; all text inputs are ≥16px so iPadOS does not zoom on focus.
 - **Motion** (`--dur-press` 90ms in, `--dur-release` 190ms out on `--spring`): tiles compress
   to `scale(.98)` on press and spring back; the completion check draws itself via
-  `stroke-dashoffset`; the ring and week bars transition their geometry; the nav indicator
-  glides; cards stagger in once on first open only. All of it is transform/opacity — no
-  backdrop blurs, which an older iPad pays dearly for. `prefers-reduced-motion` kills it.
-- **Shell:** `ui/AppShell.tsx` + `ui/nav.ts`. A floating near-black pill — vertical at the
-  left in landscape, horizontal at the foot in portrait. It **floats over** the content
-  rather than taking a column; `.shell-main` insets to clear it. Orientation, not width,
+  `stroke-dashoffset`; the ring and week bars transition their geometry; a dock button
+  presses to `scale(.93)` (160ms); cards stagger in once on first open only. All of it is
+  transform/opacity — no backdrop blurs, which an older iPad pays dearly for, with one
+  approved exception: the dock's small glass (below). `prefers-reduced-motion` kills it.
+- **Shell: the Quiet Dock** (approved prototype `quiet-dock-hybride.html`, Airy material),
+  `ui/AppShell.tsx` + `ui/nav.ts` + `styles/shell.css`. A small floating dock of white glass
+  (68% over `blur(18px) saturate(1.2)`), always there, no hiding and no modes. Portrait:
+  horizontal, centred 22px above the foot (or the home indicator), the current section's
+  name under its icon, the others icons only. Landscape: vertical, centred down the left,
+  12px from the edge, icons only, a short indigo mark on the current one, the name beside
+  the icon on hover or keyboard focus (where a pointer hovers). Every button keeps its name
+  (a visually hidden label, never `display: none`). It **floats over** the content rather
+  than taking a column; `.shell-main` insets to clear it, and Routine (`.cin`), Intake
+  (`.ik`) and Intelligence (`.intel`) take that inset into their own padding in landscape so
+  their ground runs on under the dock. Geometry tokens in `system.css`: `--nav-h` (61px),
+  `--dock-bottom`, `--dock-top` (from the foot to the dock's top edge: what anything at the
+  foot clears), `--nav-w` (what the content clears at the left). Orientation, not width,
   picks the arrangement: an iPad Pro in portrait is 1024px wide and a width-only rule would
-  give it the landscape layout. The pill also carries theme / settings / sign-out (and the
-  sync alert): at its foot in landscape, at the end of the bar in portrait. On a phone
-  (portrait ≤600px wide, landscape ≤520px tall) nine buttons do not fit, so those fold
-  behind a "More" menu, which shows the sync alert as a dot.
-- **Nothing under the pill.** Every control must stay clear of the floating pill, sheets
+  give it the landscape layout. Theme, Settings, Sign out and the sync alert sit behind
+  **More** (⋯) at the end of the dock, a dot on it when sync fails; on a phone (portrait
+  ≤600px wide, landscape ≤520px tall) Setup folds in there too and Intelligence is "Intel".
+  The same glass turns dark wherever the screen behind it is dark (`:has()` on `.shell`):
+  the dark theme (except Intake and Intelligence's Today, Takeaways and memos, light in it),
+  Routine (always dark), the reader in its dark theme. Inks a step darker than the
+  prototype's (#5A6B84, current #3B5BA0), measured over the real screens behind the glass:
+  icons keep 3:1 and the current name 4.5:1 even where a dark control passes under it.
+  Solid under `prefers-reduced-transparency` or without backdrop-filter. Headless WebKit
+  doesn't draw backdrop blur in screenshots; Chromium does (use it for pictures of the glass).
+- **Nothing under the dock.** Every control must stay clear of the floating dock, sheets
   included: the Routine settings sheet and timer (`.cin > .ds-scrim`) shrink to the frame
   `.cin` leaves them and scroll inside, and on a phone they sit between the status bar and
-  the pill. Every overlay (`.ds-scrim`, `.modal-backdrop`, `.reset-overlay`,
-  `.practice-overlay`) is at `z-index: 400`, above the pill's 300, so the pill can neither
+  the dock. Every overlay (`.ds-scrim`, `.modal-backdrop`, `.reset-overlay`,
+  `.practice-overlay`) is at `z-index: 400`, above the dock's 300, so the dock can neither
   hide a window's foot nor navigate away from unsaved edits in it. A Remove tapped instead of a hidden Save once archived the Podcast.
 - **Destructive actions ask first** (`window.confirm`, naming what goes): deleting or
   removing anything saved, unscheduling a block, discarding a mock interview, restoring an
@@ -100,7 +117,7 @@ colour; everything else is neutral.
   outside) asks too; only Cancel discards without asking. Removing a row inside a form that
   still has Cancel, ticking something done, and resetting a colour do not ask.
 - **A crash is never a blank page.** `ui/CrashScreen.tsx`: a `CrashBoundary` round each
-  section (keyed by `appPage`, so switching section clears it; the pill stays usable) and one
+  section (keyed by `appPage`, so switching section clears it; the dock stays usable) and one
   round the whole app in `main.tsx`. The card offers Reload and Try again, and the error
   under Details. It adds no wrapper element, so `.shell-main > .cin` rules still apply.
 - **The weekly review keeps a draft** (`WeeklyResetOverlay`, `ui/widgets.tsx`; helpers in

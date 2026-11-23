@@ -58,7 +58,13 @@
 @media (orientation: portrait) {
   /* The list runs on under the floating pill, and ends clear of it. */
   .shell-main:has(> .ik) { padding-bottom: 0; }
-  .ik { --ik-foot: calc(var(--nav-h) + var(--sp-8) + env(safe-area-inset-bottom) + var(--sp-6)); }
+  .ik { --ik-foot: calc(var(--dock-top) + var(--sp-4) + var(--sp-6)); }
+}
+@media (orientation: landscape) {
+  /* The ground runs on under the floating dock; the places, the library and
+     the reader start clear of it. */
+  .shell-main:has(> .ik) { padding-left: 0; }
+  .ik { padding-left: var(--nav-w); }
 }
 .ik :is(button, a, input, select):focus-visible { outline: 3px solid var(--ik-indigo); outline-offset: 2px; }
 .ik-vh { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }

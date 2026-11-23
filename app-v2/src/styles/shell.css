@@ -1,19 +1,79 @@
 /* ═══════════════════════════════════════════════════════════════════════════
-   APP SHELL — a floating near-black navigation pill.
+   APP SHELL — the Quiet Dock.
    ---------------------------------------------------------------------------
-   Landscape: a slim vertical pill down the left. Portrait: a horizontal pill
-   floating over the foot of the screen. The pill floats above the content
-   rather than occupying a column, so the dashboard grid gets the full width;
-   `.shell-main` insets instead of the pill taking layout space.
+   After the approved prototype `quiet-dock-hybride.html`, Airy material: a
+   small floating dock of translucent white glass, 68% white over an 18px blur.
+   Portrait: horizontal, centred at the foot, the current section's name under
+   its icon. Landscape: vertical, centred down the left, icons only, the name
+   on hover. Always there, in every section and while reading: no hiding, no
+   modes. It floats over the content; `.shell-main` insets to clear it.
 
    Orientation, not width alone, picks the arrangement: an iPad Pro in
    portrait is 1024px wide and a width-only rule would give it the landscape
    layout and waste the vertical reading space portrait is good at.
+
+   Geometry tokens (system.css): --nav-h, the dock's height in portrait;
+   --dock-bottom, its distance from the foot; --dock-top, from the foot to its
+   top edge, which is what anything at the foot clears; --nav-w, what the
+   content clears at the left in landscape.
    ═══════════════════════════════════════════════════════════════════════════ */
 
 .shell {
   min-height: 100dvh;
   background: var(--canvas);
+
+  /* Airy: the prototype's values. */
+  --dock-bg: rgba(255, 255, 255, .68);
+  --dock-solid: #FCFDFF;
+  --dock-solid-edge: #D6E0F0;
+  --dock-edge-line: rgba(255, 255, 255, .93);
+  --dock-ring: rgba(148, 166, 196, .11);
+  --dock-shadow: 0 10px 31px rgba(39, 65, 103, .115), 0 3px 9px rgba(26, 48, 78, .05),
+                 inset 0 1px 0 rgba(255, 255, 255, .72);
+  /* Inks a step darker than the prototype's #72849C and #4569AE: measured
+     over the real screens behind the glass, those fell to 2.2:1 (icons) and
+     4.2:1 (the name) where a dark control passes under the dock. */
+  --dock-ink: #5A6B84;
+  --dock-ink-hover: #3A567F;
+  --dock-hover: rgba(96, 128, 177, .08);
+  --dock-on: #3B5BA0;
+  --dock-on-bg: linear-gradient(150deg, rgba(222, 231, 250, .94), rgba(233, 240, 253, .7));
+  --dock-on-ring: rgba(116, 146, 209, .12);
+  --dock-focus: #4967AC;
+  --dock-rule: rgba(114, 132, 156, .24);
+  --dock-tip-bg: #21334C;
+  --dock-tip-ink: #FFFFFF;
+  --dock-menu-ink: #23324A;
+  --dock-alert: #C2410C;
+}
+
+/* The same glass, dark, wherever the screen behind it is dark: white glass
+   over a dark field is a grey slab whose icons fall under 3:1. That is the
+   dark theme (except Intake and Intelligence's Today, Takeaways and memos,
+   which stay light in it), Routine (always dark), and an article read in the
+   reader's dark theme. Equal weight selectors, so source order decides. */
+:where(:root[data-theme="dark"]) .shell:where(:not(:has(> .shell-main > :is(.ik, .intel--memo, .intel--today, .intel--saved)))),
+.shell:where(:has(> .shell-main > .cin)),
+.shell:where(:has(> .shell-main > .ik > .ikr[data-theme="dark"])) {
+  --dock-bg: rgba(24, 29, 39, .68);
+  --dock-solid: #1A1F29;
+  --dock-solid-edge: #343C4A;
+  --dock-edge-line: rgba(255, 255, 255, .10);
+  --dock-ring: rgba(150, 170, 210, .08);
+  --dock-shadow: 0 10px 31px rgba(0, 0, 0, .34), 0 3px 9px rgba(0, 0, 0, .18),
+                 inset 0 1px 0 rgba(255, 255, 255, .07);
+  --dock-ink: #9AA8BD;
+  --dock-ink-hover: #DCE4F2;
+  --dock-hover: rgba(150, 175, 220, .10);
+  --dock-on: #B4C6F2;
+  --dock-on-bg: linear-gradient(150deg, rgba(98, 122, 190, .36), rgba(80, 102, 168, .24));
+  --dock-on-ring: rgba(150, 175, 235, .16);
+  --dock-focus: #8FA9EA;
+  --dock-rule: rgba(255, 255, 255, .12);
+  --dock-tip-bg: #E9EEF8;
+  --dock-tip-ink: #14203C;
+  --dock-menu-ink: #E6ECF6;
+  --dock-alert: #F0A373;
 }
 
 .shell-main {
@@ -31,105 +91,140 @@
    scrolling screens simply overflow it. */
 .shell-main > * { flex: 1 0 auto; min-height: 0; }
 
-/* ── The pill ─────────────────────────────────────────────────────────── */
+/* ── The dock ─────────────────────────────────────────────────────────── */
 .shell-nav {
   position: fixed;
   z-index: 300;
   display: flex;
-  background: var(--nav-bg);
-  box-shadow: var(--shadow-nav);
-  /* The indicator is positioned against this. */
-  isolation: isolate;
+  align-items: center;
+  gap: 3px;
+  box-sizing: border-box;
+  border: 1px solid var(--dock-edge-line);
+  border-radius: 20px;
+  background: var(--dock-bg);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  backdrop-filter: blur(18px) saturate(1.2);
+  box-shadow: var(--dock-shadow);
+}
+/* A fine inner ring, so the edge holds on a white page. */
+.shell-nav::before {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--dock-ring);
+  pointer-events: none;
 }
 
 .shell-nav-item {
   position: relative;
-  z-index: 1;
+  flex: none;
   display: flex;
+  flex-direction: column;
   align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 46px;
+  height: 47px;
+  padding: 0;
   border: none;
+  border-radius: 14px;
   background: transparent;
-  color: var(--nav-ink);
+  color: var(--dock-ink);
   font-family: var(--font-ui);
-  font-weight: 500;
-  transition: color var(--dur-2) var(--ease), transform var(--dur-release) var(--spring);
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 160ms ease, color 160ms ease, transform 160ms cubic-bezier(.2, .8, .2, 1);
 }
-.shell-nav-item svg { width: 21px; height: 21px; flex: none; }
-.shell-nav-item.on { color: var(--nav-ink-on); }
-.shell-nav-item:active { transform: scale(.94); transition-duration: var(--dur-press); }
+.shell-nav-item svg { width: 20px; height: 20px; flex: none; }
+.shell-nav-item:active { transform: scale(.93); }
+.shell-nav-item.on {
+  color: var(--dock-on);
+  background: var(--dock-on-bg);
+  box-shadow: inset 0 0 0 1px var(--dock-on-ring);
+}
+.shell-nav-more.is-open { background-color: var(--dock-hover); color: var(--dock-ink-hover); }
+@media (hover: hover) {
+  .shell-nav-item:not(.on):hover { background-color: var(--dock-hover); color: var(--dock-ink-hover); }
+}
+.shell-nav-item:focus-visible { outline: 3px solid var(--dock-focus); outline-offset: 1px; z-index: 1; }
 
-/* The active marker glides between items rather than cutting. */
-.shell-nav-ind {
+/* The name: every button's accessible name, on show only under the current
+   section in portrait. Hidden this way, not with display, so it stays the name. */
+.shell-nav-label {
   position: absolute;
-  z-index: 0;
-  border-radius: var(--r-md);
-  background: var(--nav-active);
-  transition: transform var(--dur-3) var(--ease), width var(--dur-3) var(--ease),
-              height var(--dur-3) var(--ease);
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
-.shell-nav-ind::after {
-  content: "";
+.shell-nav-short { display: none; }
+
+/* A sync failure: a dot on More. */
+.shell-nav-dot {
   position: absolute;
-  border-radius: var(--r-pill);
-  background: var(--accent);
+  top: 11px;
+  left: calc(50% + 7px);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--dock-alert);
+  box-shadow: 0 0 0 2px var(--dock-solid);
 }
 
-/* ── Landscape: a full-height rail down the left edge ─────────────────── */
+.shell-nav-rule { flex: none; background: var(--dock-rule); }
+
+/* ── Portrait: horizontal, centred at the foot ────────────────────────── */
+@media (orientation: portrait) {
+  .shell-nav {
+    left: 50%;
+    bottom: var(--dock-bottom);
+    transform: translateX(-50%);
+    flex-direction: row;
+    min-height: var(--nav-h);
+    padding: 6px 8px;
+    border-radius: 21px;
+  }
+  .shell-nav-item.on .shell-nav-label {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip-path: none;
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 11px;
+    letter-spacing: -.01em;
+  }
+  .shell-nav-rule { width: 1px; height: 26px; margin: 0 3px; }
+
+  .shell-main { padding-bottom: calc(var(--dock-top) + var(--sp-6)); }
+}
+
+/* ── Landscape: vertical, centred down the left ───────────────────────── */
 @media (orientation: landscape) {
   .shell-nav {
-    top: 0;
-    bottom: 0;
-    left: 0;
-    width: var(--nav-w);
+    top: 50%;
+    left: var(--dock-edge);
+    transform: translateY(-50%);
     flex-direction: column;
-    align-items: center;
-    gap: 2px;
-    padding: var(--sp-4) var(--sp-1);
-    padding-top: max(var(--sp-4), calc(env(safe-area-inset-top) + var(--sp-2)));
-    padding-left: max(var(--sp-1), env(safe-area-inset-left));
-    border-radius: 0;
-    border-right: 1px solid rgba(120, 160, 220, .12);
-    box-shadow: none;
-    background: #060C16;
+    padding: 9px 5px;
   }
-  /* The product mark sits at the head of the rail, as in the reference. */
-  .shell-nav::before {
-    content: "MY PLANNING";
-    display: block;
-    width: 100%;
-    padding: 0 6px var(--sp-5);
-    font-size: 8.5px;
-    font-weight: 700;
-    line-height: 1.5;
-    letter-spacing: .14em;
-    color: #6B7F9C;
-    text-align: center;
+  /* The section: a short indigo mark at the dock's inner edge. */
+  .shell-nav-item.on::before {
+    content: "";
+    position: absolute;
+    left: 2px;
+    top: 50%;
+    width: 3px;
+    height: 14px;
+    margin-top: -7px;
+    border-radius: 4px;
+    background: var(--dock-on);
   }
-  .shell-nav-item {
-    flex-direction: column;
-    justify-content: center;
-    gap: 6px;
-    width: calc(var(--nav-w) - 12px);
-    height: 58px;
-    border-radius: var(--r-sm);
-    font-size: 9.5px;
-    letter-spacing: .01em;
-  }
-  .shell-nav-ind {
-    width: calc(var(--nav-w) - 12px);
-    height: 58px;
-    left: 6px;
-    top: 0;
-    background: rgba(37, 107, 255, .14);
-  }
-  /* A blue bar on the rail's edge marks the section, and glides between. */
-  .shell-nav-ind::after {
-    left: -6px; top: 10px; bottom: 10px; width: 3px;
-    background: #2C8CFF;
-    box-shadow: 0 0 10px 1px rgba(44, 140, 255, .55);
-  }
-  .shell-nav-item.on { color: #F5F8FF; }
-  .shell-nav-item.on svg { color: #2C8CFF; }
+  .shell-nav-rule { width: 26px; height: 1px; margin: 3px 0; }
 
   /* index.css still pads the foot by 76px up to 880px wide, for a bottom tab
      bar the shell no longer has; on a phone held sideways that showed as a
@@ -137,178 +232,122 @@
   .shell-main { padding-left: var(--nav-w); padding-bottom: 0; }
 }
 
-/* ── Portrait: horizontal pill, floating at the foot ──────────────────── */
-@media (orientation: portrait) {
-  .shell-nav {
-    left: 50%;
-    bottom: max(var(--sp-4), calc(env(safe-area-inset-bottom) + var(--sp-2)));
-    transform: translateX(-50%);
-    flex-direction: row;
-    align-items: center;
-    gap: var(--sp-1);
-    padding: var(--sp-2) var(--sp-3);
-    border-radius: var(--r-pill);
-    max-width: calc(100vw - var(--sp-8));
+/* The name beside the icon, where a pointer can hover (and on keyboard focus). */
+@media (orientation: landscape) and (hover: hover) {
+  .shell-nav-item::after {
+    content: attr(data-label);
+    position: absolute;
+    left: 57px;
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 9px 11px;
+    border-radius: 9px;
+    background: var(--dock-tip-bg);
+    color: var(--dock-tip-ink);
+    font: 700 11px/1 var(--font-ui);
+    white-space: nowrap;
+    box-shadow: 0 8px 26px rgba(32, 54, 86, .19);
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 120ms ease, visibility 120ms;
   }
-  .shell-nav-item {
-    flex-direction: column;
-    justify-content: center;
-    gap: 4px;
-    min-width: 58px;
-    height: 54px;
-    padding: 0 var(--sp-2);
-    border-radius: var(--r-md);
-    font-size: 10px;
-  }
-  .shell-nav-ind { height: 54px; top: var(--sp-2); left: var(--sp-3); }
-  .shell-nav-ind::after {
-    left: 50%; transform: translateX(-50%);
-    bottom: 6px; width: 18px; height: 3px;
-  }
-
-  .shell-main { padding-bottom: calc(var(--nav-h) + var(--sp-8) + env(safe-area-inset-bottom)); }
+  .shell-nav-item:not(.on):hover::after,
+  .shell-nav-item:focus-visible::after { opacity: 1; visibility: visible; }
+  .shell-nav-more.is-open::after { display: none; }
 }
 
-/* A very short viewport (phone landscape) cannot host a vertical pill
-   comfortably; fall back to labels-off icons to keep it inside the screen. */
-@media (orientation: landscape) and (max-height: 520px) {
-  .shell-nav-item { height: 44px; font-size: 0; gap: 0; }
-  .shell-nav-ind { height: 44px; }
+/* ── More: theme, settings, sign-out, the sync alert ──────────────────── */
+.shell-more-scrim { position: fixed; inset: 0; z-index: 299; }
+.shell-more-menu {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  min-width: 212px;
+  padding: 6px;
+  border: 1px solid var(--dock-solid-edge);
+  border-radius: 16px;
+  /* Solid: a menu is read, not seen through. */
+  background: var(--dock-solid);
+  box-shadow: 0 16px 44px rgba(39, 65, 103, .18), 0 3px 9px rgba(26, 48, 78, .06),
+              inset 0 0 0 1px var(--dock-ring);
 }
-
-/* ── Utilities inside the pill (landscape) ────────────────────────────── */
-.shell-nav-utils { display: none; }
-.shell-nav-util {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  width: 52px; height: 42px;
+.shell-more-menu button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 6px 12px;
   border: none;
+  border-radius: 10px;
   background: transparent;
-  border-radius: var(--r-sm);
-  color: var(--nav-ink);
-  transition: color var(--dur-1) var(--ease), transform var(--dur-release) var(--spring);
+  color: var(--dock-menu-ink);
+  font-family: var(--font-ui);
+  font-size: 15px;
+  font-weight: 500;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
 }
-.shell-nav-util svg { width: 18px; height: 18px; }
-.shell-nav-util:active { transform: scale(.92); transition-duration: var(--dur-press); }
-.shell-nav-util.is-alert { color: #F0A373; }
+.shell-more-menu svg { width: 19px; height: 19px; flex: none; color: var(--dock-ink); }
+.shell-more-menu button:active,
+.shell-more-menu button.on { background: var(--dock-hover); }
+.shell-more-menu button.on,
+.shell-more-menu button.on svg { color: var(--dock-on); }
+@media (hover: hover) { .shell-more-menu button:hover { background: var(--dock-hover); } }
+.shell-more-menu button:focus-visible { outline: 3px solid var(--dock-focus); outline-offset: -2px; }
+.shell-more-menu small { display: block; font-size: 12px; font-weight: 400; color: var(--dock-ink); }
+.shell-more-menu .is-alert,
+.shell-more-menu .is-alert svg { color: var(--dock-alert); }
+.shell-more-menu .shell-more-fold { display: none; }
 
-@media (orientation: landscape) {
-  .shell-nav-utils {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 2px;
-    margin-top: var(--sp-2);
-    padding-top: var(--sp-2);
-    border-top: 1px solid rgba(255, 255, 255, .10);
-  }
-}
+@media (orientation: portrait) { .shell-more-menu { right: 0; bottom: calc(100% + 10px); } }
+@media (orientation: landscape) { .shell-more-menu { left: calc(100% + 10px); bottom: 0; } }
 
-/* Declared after the base `.shell-nav-utils { display: none }` above, which
-   would otherwise win on source order: in portrait the horizontal pill has
-   the width to carry the utilities alongside the six sections. */
-@media (orientation: portrait) {
-  .shell-nav-utils {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 0;
-    margin-top: 0;
-    padding-top: 0;
-    margin-left: var(--sp-1);
-    padding-left: var(--sp-2);
-    border-top: none;
-    border-left: 1px solid rgba(255, 255, 255, .10);
-  }
-  .shell-nav-util { width: 42px; height: 46px; }
-  .shell-nav-util svg { width: 17px; height: 17px; }
-}
-
-/* ── Phones: Setup and the utilities fold behind "More" ───────────────── */
-/* Seven sections plus three utilities need about 600px across, more than any
-   phone has in portrait, and more height than one has held sideways. There
-   Setup and the utilities move into a small menu, Intelligence is "Intel",
-   and every remaining control keeps a full 44px. Declared last so it
-   outranks the portrait utilities above. */
-.shell-nav-item.shell-nav-more,
-.shell-nav-short,
-.shell-more-menu,
-.shell-more-scrim { display: none; }
-
+/* ── Phones: Setup folds into More ────────────────────────────────────── */
+/* Seven sections and More need about 410px across, more than a phone has in
+   portrait, and more height than one has held sideways. There Setup moves
+   into the menu and Intelligence is "Intel"; every control keeps 44px. */
 @media (orientation: portrait) and (max-width: 600px),
        (orientation: landscape) and (max-height: 520px) {
-  .shell-nav-utils,
   .shell-nav-item.shell-nav-fold,
   .shell-nav-long { display: none; }
   .shell-nav-short { display: inline; }
-  .shell-nav-item.shell-nav-more { display: flex; }
-
-  .shell-more-scrim { display: block; position: fixed; inset: 0; z-index: 299; }
-  .shell-more-menu {
-    display: flex;
-    flex-direction: column;
-    position: absolute;
-    z-index: 2;
-    min-width: 208px;
-    padding: 6px;
-    border-radius: var(--r-md);
-    background: var(--nav-bg);
-    box-shadow: var(--shadow-nav);
-  }
-  .shell-more-menu button {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-3);
-    min-height: 44px;
-    padding: 6px var(--sp-3);
-    border: none;
-    border-radius: var(--r-sm);
-    background: transparent;
-    color: var(--nav-ink-on);
-    font-family: var(--font-ui);
-    font-size: 15px;
-    font-weight: 500;
-    text-align: left;
-  }
-  .shell-more-menu button:active,
-  .shell-more-menu button.on { background: var(--nav-active); }
-  .shell-more-menu svg { width: 19px; height: 19px; flex: none; color: var(--nav-ink); }
-  .shell-more-menu small { display: block; font-size: 12px; font-weight: 400; color: var(--nav-ink); }
-  .shell-more-menu .is-alert,
-  .shell-more-menu .is-alert svg { color: #F0A373; }
-
-  .shell-nav-more.is-alert::after {
-    content: "";
-    position: absolute;
-    top: 9px;
-    left: calc(50% + 7px);
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: #F0A373;
+  .shell-more-menu .shell-more-fold { display: flex; }
+  /* On Setup, More is where the section is. */
+  .shell-nav-more.is-holding {
+    color: var(--dock-on);
+    background: var(--dock-on-bg);
+    box-shadow: inset 0 0 0 1px var(--dock-on-ring);
   }
 }
-
 @media (orientation: portrait) and (max-width: 600px) {
-  /* Full width less a gutter, seven equal slots. */
-  .shell-nav {
-    left: var(--sp-3);
-    right: var(--sp-3);
-    transform: none;
-    max-width: none;
-    gap: 2px;
-    padding: var(--sp-2) 6px;
-  }
-  .shell-nav-item { flex: 1 1 0; min-width: 0; padding: 0; }
-  .shell-more-menu { right: 0; bottom: calc(100% + var(--sp-2)); }
+  .shell-nav { max-width: calc(100vw - 16px); padding: 6px; gap: 2px; }
+  .shell-nav-item { flex: 0 1 46px; min-width: 44px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .shell-nav { padding: 6px 5px; gap: 2px; }
+  .shell-nav-item { height: 44px; }
 }
 
-@media (orientation: landscape) and (max-height: 520px) {
-  /* The product mark gives way to the sections. */
-  .shell-nav::before { display: none; }
-  .shell-more-menu { left: calc(100% + var(--sp-2)); bottom: var(--sp-2); }
+/* ── Accessibility preferences ────────────────────────────────────────── */
+/* Translucency is never the only thing holding the dock up: without it, the
+   same dock, solid. */
+@media (prefers-reduced-transparency: reduce) {
+  .shell-nav {
+    background: var(--dock-solid);
+    border-color: var(--dock-solid-edge);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .shell-nav { background: var(--dock-solid); border-color: var(--dock-solid-edge); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shell-nav-item,
+  .shell-nav-item::after { transition: none; }
+  .shell-nav-item:active { transform: none; }
 }
 
 /* ── A screen that failed to draw (ui/CrashScreen.tsx) ────────────────── */

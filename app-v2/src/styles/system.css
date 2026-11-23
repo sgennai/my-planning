@@ -55,17 +55,10 @@
   --alert-tint: #FEF3EC;
   --alert-line: #F6D6C2;
 
-  /* ── Navigation pill ──────────────────────────────────────────────────── */
-  --nav-bg:       #0F1115;
-  --nav-ink:      #9BA3B2;
-  --nav-ink-on:   #FFFFFF;
-  --nav-active:   rgba(255, 255, 255, .08);
-
   /* ── Shadows — ultra-subtle; hairlines carry most of the structure ────── */
   --shadow-1: 0 1px 2px rgba(17, 24, 39, .04);
   --shadow-2: 0 1px 2px rgba(17, 24, 39, .04), 0 8px 24px rgba(17, 24, 39, .05);
   --shadow-3: 0 12px 32px rgba(17, 24, 39, .12), 0 32px 64px rgba(17, 24, 39, .10);
-  --shadow-nav: 0 8px 28px rgba(15, 17, 21, .22), 0 2px 6px rgba(15, 17, 21, .14);
   --scrim: rgba(17, 24, 39, .36);
 }
 
@@ -105,15 +98,9 @@
   --alert-tint: #2A1D16;
   --alert-line: #45301F;
 
-  --nav-bg:     #1B1F26;
-  --nav-ink:    #8A93A3;
-  --nav-ink-on: #FFFFFF;
-  --nav-active: rgba(255, 255, 255, .10);
-
   --shadow-1: 0 1px 2px rgba(0, 0, 0, .40);
   --shadow-2: 0 1px 2px rgba(0, 0, 0, .35), 0 8px 24px rgba(0, 0, 0, .45);
   --shadow-3: 0 12px 32px rgba(0, 0, 0, .55), 0 32px 64px rgba(0, 0, 0, .50);
-  --shadow-nav: 0 8px 28px rgba(0, 0, 0, .55), 0 2px 6px rgba(0, 0, 0, .40);
   --scrim: rgba(0, 0, 0, .62);
 }
 
@@ -162,8 +149,15 @@
   --dur-2: 200ms;
   --dur-3: 320ms;
 
-  --nav-w: 76px;
-  --nav-h: 72px;
+  /* The Quiet Dock (shell.css). Landscape: 12px from the left edge (or the
+     notch), 58px wide; --nav-w is what the content clears. Portrait: 61px
+     high, 22px above the foot (or the home indicator); --dock-top is from
+     the foot to its top edge, what anything at the foot clears. */
+  --dock-edge: max(12px, env(safe-area-inset-left, 0px));
+  --nav-w: calc(var(--dock-edge) + 58px);
+  --nav-h: 61px;
+  --dock-bottom: max(22px, env(safe-area-inset-bottom, 0px));
+  --dock-top: calc(var(--dock-bottom) + var(--nav-h));
 
   /* ── Legacy aliases: keep the not-yet-relaid screens coherent ────────── */
   --ink-soft: var(--ink-2);

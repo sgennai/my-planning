@@ -97,7 +97,7 @@
 }
 .ikr[data-font="sans"] { --ikr-font: 'Inter', system-ui, sans-serif; }
 @media (orientation: portrait) {
-  .ik { --ikr-foot: calc(var(--nav-h) + var(--sp-8) + env(safe-area-inset-bottom)); }
+  .ik { --ikr-foot: calc(var(--dock-top) + var(--sp-4)); }
 }
 
 .ikr-frame {
