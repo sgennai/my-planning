@@ -4,10 +4,13 @@
 // a small floating dock of icons, horizontal at the foot in portrait with the
 // current section's name under its icon, vertical at the left in landscape,
 // icons only, with a name on hover. It floats over the content rather than
-// taking a column, and it is always there: no hiding, no modes.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { IconSun, IconMoon, IconCog, IconExit, IconAlert, IconEllipsis } from './icons';
+// taking a column. It is always there, with two exceptions a screen asks for (ui/dock.ts): in Intake ›
+// Articles it tucks into two small round controls as the list scrolls down and comes back as it scrolls up;
+// in the reader it is not there at all.
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { IconSun, IconMoon, IconCog, IconExit, IconAlert, IconEllipsis, IconSearch } from './icons';
 import { NAV, type AppPage } from './nav';
+import { DockContext, type DockApi, type DockMode } from './dock';
 import type { UserProfile } from '../storage/types';
 
 function formatLastSynced(at: Date | null): string {
@@ -47,6 +50,24 @@ export function AppShell({
   const [moreOpen, setMoreOpen] = useState(false);
   const moreRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const navRef = useRef<HTMLElement | null>(null);
+
+  // What the section on screen asks of the dock (ui/dock.ts), and whether it is tucked away.
+  const [mode, setMode] = useState<DockMode | null>(null);
+  const [tucked, setTucked] = useState(false);
+  const api = useMemo<DockApi>(() => ({
+    setMode: m => { setMode(m); setTucked(false); setMoreOpen(false); },
+    retract: t => setTucked(t),
+  }), []);
+  const retracting = mode?.kind === 'retracting' ? mode : null;
+  const isTucked = !!retracting && tucked;
+  // Brought back by its small control: the focus goes to the section's own button, not to nowhere.
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (!refocus.current || isTucked) return;
+    refocus.current = false;
+    navRef.current?.querySelector<HTMLElement>('[aria-current="page"]')?.focus({ preventScroll: true });
+  }, [isTucked]);
 
   // Escape closes the menu and gives focus back to More; the arrows move
   // through it. Tab leaves it as from any other buttons.
@@ -69,15 +90,37 @@ export function AppShell({
   const closingMore = (action: () => void) => () => { setMoreOpen(false); action(); };
   const folded = NAV.filter(n => n.phoneMore);
   const onFolded = folded.some(n => n.page === appPage);
+  const Current = NAV.find(n => n.page === appPage)?.Icon ?? IconEllipsis;
+
+  // The reader: no global navigation, not even hidden.
+  if (mode?.kind === 'none') {
+    return (
+      <div className="shell shell--bare">
+        <DockContext.Provider value={api}><main className="shell-main">{children}</main></DockContext.Provider>
+      </div>
+    );
+  }
 
   return (
     <div className="shell">
-      <main className="shell-main">{children}</main>
+      <DockContext.Provider value={api}><main className="shell-main">{children}</main></DockContext.Provider>
 
       {/* Takes the tap that closes the menu, so it doesn't also tick a tile. */}
       {moreOpen && <div className="shell-more-scrim" onClick={() => setMoreOpen(false)} />}
 
-      <nav className="shell-nav" aria-label="Sections">
+      {/* Tucked away (Intake › Articles, scrolled down): the section, which brings the dock back, and search. */}
+      {retracting && (
+        <div className={`shell-mini${isTucked ? ' is-shown' : ''}`} inert={!isTucked} aria-hidden={!isTucked}>
+          <button type="button" className="shell-mini-btn" onClick={() => { refocus.current = true; setTucked(false); }} aria-label="Show the sections">
+            <Current />
+          </button>
+          <button type="button" className="shell-mini-btn" onClick={() => { setTucked(false); retracting.onSearch(); }} aria-label="Search">
+            <IconSearch />
+          </button>
+        </div>
+      )}
+
+      <nav className={`shell-nav${retracting ? ' is-retracting' : ''}${isTucked ? ' is-tucked' : ''}`} aria-label="Sections" ref={navRef} inert={isTucked} aria-hidden={isTucked || undefined}>
         {NAV.map(({ page, label, short, phoneMore, Icon }) => (
           <button
             key={page}

@@ -2,7 +2,12 @@
 // cards, typographic where an article has no image). Both draw the same articles in the same order; search,
 // filter and sort are the same, and switching keeps the first article in view where it was. The view,
 // filter and sort are remembered on this device; the search and the place, for this session.
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+//
+// The global dock tucks away as the list scrolls down and comes back as it scrolls up (ui/dock.ts), on a touch
+// screen; its small search control comes here, to the search field.
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useDock, useDockMode, type DockMode } from '../ui/dock';
+import { clampedTop, scrollDirection } from '../ui/scroll-direction';
 import {
   FILTERS, SORTS, authorOf, descriptionOf, imageOf, matchesFilter, matchesQuery, minutesOf, sortArticles, statusOf, titleOf,
   type Article, type Filter, type Reading, type Sort,
@@ -30,6 +35,10 @@ function rememberPrefs(p: Prefs) {
 // Kept while the app runs: leaving Intake and coming back finds the search and the place.
 const session: { query: string; place: Anchor | null } = { query: '', place: null };
 
+/** A scroll this soon after a touch, the wheel, a scroll key or the scrollbar is yours (momentum included). */
+const YOURS_MS = 3000;
+const SCROLL_KEYS = new Set([' ', 'PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'Home', 'End']);
+
 const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
 const DAY_YEAR = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const dateOf = (unix: number | null) => {
@@ -55,6 +64,8 @@ export function ArticlesLibrary({ articles, status, reading, onRetry, onOpen }: 
   const [query, setQuery] = useState(session.query);
   const scroller = useRef<HTMLDivElement>(null);
   const keepInView = useRef<Anchor | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  useTuckingDock(scroller, searchRef);
 
   const all = useMemo(() => [...(articles?.values() ?? [])], [articles]);
   const counts = useMemo(() => Object.fromEntries(FILTERS.map(f => [f.id, all.filter(a => matchesFilter(a, f.id, reading)).length])) as Record<Filter, number>, [all, reading]);
@@ -117,6 +128,7 @@ export function ArticlesLibrary({ articles, status, reading, onRetry, onOpen }: 
           <label className="ik-search">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg>
             <input
+              ref={searchRef}
               type="search"
               value={query}
               onChange={e => { setQuery(e.target.value); session.query = e.target.value; }}
@@ -156,6 +168,62 @@ export function ArticlesLibrary({ articles, status, reading, onRetry, onOpen }: 
       </div>
     </div>
   );
+}
+
+/**
+ * The dock tucks away as you scroll the list down and comes back as you scroll up, or at the top. Only your own
+ * scrolling counts (a touch, the wheel, a scroll key, the scrollbar, and the momentum after it): the place put
+ * back on coming here, or a switch of view, moves nothing. A desktop, with a pointer that hovers, keeps its dock.
+ */
+function useTuckingDock(scroller: RefObject<HTMLDivElement | null>, search: RefObject<HTMLInputElement | null>) {
+  const mode = useMemo<DockMode>(() => ({ kind: 'retracting', onSearch: () => search.current?.focus() }), [search]);
+  useDockMode(mode);
+  const { retract } = useDock();
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el || window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    const direction = scrollDirection({ hideAfter: 10 });
+    let inputAt = 0, pressing = false, dragged = false, frame = 0;
+    const yours = () => { inputAt = Date.now(); };
+    // A touch is yours once it moves (a tap on a filter scrolls nothing), and its momentum after it; a press with
+    // a mouse only on the scroller itself (its scrollbar).
+    const onDown = () => { pressing = true; dragged = false; };
+    const onMove = () => { dragged = true; yours(); };
+    const onUp = () => { pressing = false; if (dragged) yours(); dragged = false; };
+    const onPress = (e: PointerEvent) => { if (e.target === el) yours(); };
+    const onKey = (e: KeyboardEvent) => {
+      if (SCROLL_KEYS.has(e.key) && !(e.target as Element | null)?.closest?.('button, a, input, select, textarea')) yours();
+    };
+    const onScroll = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const t = clampedTop(el);
+        if (!(pressing && dragged) && Date.now() - inputAt > YOURS_MS) { direction.rebase(t); if (t <= 8) retract(false); return; }
+        const d = direction.step(t);
+        if (d) retract(d === 'hide');
+      });
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    el.addEventListener('wheel', yours, { passive: true });
+    el.addEventListener('touchstart', onDown, { passive: true });
+    el.addEventListener('touchmove', onMove, { passive: true });
+    el.addEventListener('touchend', onUp, { passive: true });
+    el.addEventListener('touchcancel', onUp, { passive: true });
+    el.addEventListener('pointerdown', onPress, { passive: true });
+    el.addEventListener('keydown', onKey);
+    return () => {
+      cancelAnimationFrame(frame);
+      el.removeEventListener('scroll', onScroll);
+      el.removeEventListener('wheel', yours);
+      el.removeEventListener('touchstart', onDown);
+      el.removeEventListener('touchmove', onMove);
+      el.removeEventListener('touchend', onUp);
+      el.removeEventListener('touchcancel', onUp);
+      el.removeEventListener('pointerdown', onPress);
+      el.removeEventListener('keydown', onKey);
+    };
+  }, [scroller, retract]);
 }
 
 /** The first article in view, and how far below the top of the scroller it starts (above it: negative). */

@@ -83,7 +83,12 @@ colour; everything else is neutral.
   approved exception: the dock's small glass (below). `prefers-reduced-motion` kills it.
 - **Shell: the Quiet Dock** (approved prototype `quiet-dock-hybride.html`, Airy material),
   `ui/AppShell.tsx` + `ui/nav.ts` + `styles/shell.css`. A small floating dock of white glass
-  (68% over `blur(18px) saturate(1.2)`), always there, no hiding and no modes. Portrait:
+  (68% over `blur(18px) saturate(1.2)`), always there, with two exceptions a screen asks for
+  (`ui/dock.ts`, `useDockMode`; the Matter-inspired study, 22 Nov): in Intake › Articles' library, on a
+  touch screen, scrolling down tucks it into two small round controls (the section, which brings it back,
+  and Search, which goes to the search field; `.shell-mini`) and a slight scroll up or the top brings it
+  back (`ui/scroll-direction.ts`; only your own scrolling counts); in the reader it is not rendered at all
+  (`.shell--bare`). Every other section keeps the fixed dock. Portrait:
   horizontal, centred 22px above the foot (or the home indicator), the current section's
   name under its icon, the others icons only. Landscape: vertical, centred down the left,
   12px from the edge, icons only, a short indigo mark on the current one, the name beside
@@ -114,7 +119,9 @@ colour; everything else is neutral.
 - **Destructive actions ask first** (`window.confirm`, naming what goes): deleting or
   removing anything saved, unscheduling a block, discarding a mock interview, restoring an
   edited occurrence. Leaving the Routine editor with unsaved edits (back, close, a tap
-  outside) asks too; only Cancel discards without asking. Removing a row inside a form that
+  outside) asks too; only Cancel discards without asking. Known gap (pre-existing, checked 22 Nov): on the iPad
+  the settings sheet opens in the page, so the navigation stays usable over it, and a section tapped there
+  leaves Routine without asking, losing an unsaved edit. Removing a row inside a form that
   still has Cancel, ticking something done, and resetting a colour do not ask.
 - **A crash is never a blank page.** `ui/CrashScreen.tsx`: a `CrashBoundary` round each
   section (keyed by `appPage`, so switching section clears it; the dock stays usable) and one
@@ -796,11 +803,26 @@ reader) and Phase 3 (Active Reading: highlights, notes, Save to Takeaways) are b
   own when that reads as prose (C5); nothing is rewritten.
 - **The reader** (Phase 2; `ArticleReader.tsx`, `ReaderParts.tsx`, `styles/intake-reader.css`), after the
   approved prototype `intake-reader.html` (Concept 01 "Paper Sanctuary" with Concept 10's Active Reading
-  panel): paper (#fffdfa, Literata) over the whole workspace under Intake's places, edge to edge, no
-  card, border or shadow (2.1; in portrait it runs on under the pill and the article and the sheet end
-  clear of it, `--ikr-clear`), a sticky opaque bar
+  panel): paper (#fffdfa, Literata) over the whole screen, edge to edge, no card, border or shadow.
+  **Its controls since the Matter-inspired study (22 Nov, `articles-matter-navigation.html`):** no global
+  navigation in the reader at all (`useDockMode({ kind: 'none' })`, ui/dock.ts; `.shell--bare`), nor
+  Intake's places above it; floating glass controls over the text's column (never over the panel beside
+  it): Back at the top left, a capsule at the top right (Contents when the article has h2/h3, Active
+  Reading, Share where there is a share sheet, More ⋯), Finished and Keep offline at the foot on the right,
+  the progress as a 2px line along the top. Scrolling down sends them off the screen (`data-immersed` on
+  `.ikr`, `inert` + `aria-hidden` on both groups, no render); a slight scroll up (3px, `ui/scroll-direction.ts`),
+  the top, a tap on the text or Tab brings them back. Only your own scrolling counts: every position the
+  reader puts the page at (`hold`, `steady`, a jump) is marked (`markQuiet`, for one frame) and only rebases
+  the detector. They stay put while a menu or sheet is open and step aside while words are selected. More
+  (`ReaderMenu.tsx`): Appearance, Open original · Active Reading, Keep offline, Finished · Export options,
+  a second layer of the same menu (as wide, over its lower part, the menu behind receding gently: opacity
+  `--ikr-menu-recede`, .8, .75 in Dark): Share link and Print or save as PDF (a print layout of the article
+  alone, `@media print`). Print is not offered in an iPhone/iPad Home Screen app (`navigator.standalone` and
+  touch), where `window.print()` does nothing; a Safari tab and a desktop keep it. Appearance is a floating sheet at
+  the foot. The reading line stays where the old bar's foot was: `.ikr-top` is the band (`--ikr-band`).
+  The article ends clear of the foot's controls (`--ikr-clear`). Before: a sticky opaque bar
   (back, Contents when the article has h2/h3, Aa, Active Reading, Finished) with the 3px reading line at
-  its foot, the article (source • author • date, title, a deck, minutes, Original ↗, the lead picture,
+  its foot. The article (source • author • date, title, a deck, minutes, Original ↗, the lead picture,
   whole, when not in the text), its HTML, and a footer (Mark as finished, Keep offline, Open original). The
   title is the prototype's size (4.4cqi of the reader, 44px on an iPad in landscape), smaller by its
   length (`data-length` over 70/110/150 characters), lines balanced. The deck (`deckOf`) only when the

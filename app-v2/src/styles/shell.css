@@ -257,6 +257,72 @@
   .shell-nav-more.is-open::after { display: none; }
 }
 
+/* ── Intake › Articles: tucked away while the list scrolls down ───────── */
+/* After the approved study (articles-matter-navigation.html) and Matter: scrolling down, the dock sinks
+   and fades into two small round controls, the section (which brings it back) and search; scrolling up,
+   even a little, brings it back. Transform and opacity only; nothing in the page moves. */
+/* Shown at once (so it can take the focus), hidden only once it has gone. */
+.shell-nav.is-retracting {
+  transition: transform 220ms cubic-bezier(.22, .8, .25, 1), opacity 200ms ease, visibility 0s;
+}
+.shell-nav.is-tucked { opacity: 0; visibility: hidden; transition-delay: 0s, 0s, 220ms; }
+.shell-mini {
+  position: fixed;
+  z-index: 300;
+  display: flex;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: transform 220ms cubic-bezier(.22, .8, .25, 1), opacity 200ms ease, visibility 0s linear 220ms;
+}
+.shell-mini.is-shown { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.shell-mini-btn {
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  width: 51px;
+  height: 51px;
+  padding: 0;
+  border: 1px solid var(--dock-edge-line);
+  border-radius: 50%;
+  background: var(--dock-bg);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  backdrop-filter: blur(18px) saturate(1.2);
+  box-shadow: var(--dock-shadow);
+  color: var(--dock-on);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: transform 160ms cubic-bezier(.2, .8, .2, 1);
+}
+.shell-mini-btn svg { width: 22px; height: 22px; }
+.shell-mini-btn:active { transform: scale(.93); }
+.shell-mini-btn:focus-visible { outline: 3px solid var(--dock-focus); outline-offset: 2px; }
+
+@media (orientation: portrait) {
+  .shell-nav.is-tucked { transform: translateX(-50%) translateY(90px) scale(.88); }
+  /* The two controls at the foot's corners. */
+  .shell-mini {
+    left: max(21px, env(safe-area-inset-left, 0px));
+    right: max(21px, env(safe-area-inset-right, 0px));
+    bottom: var(--dock-bottom);
+    justify-content: space-between;
+    transform: translateY(55px) scale(.87);
+  }
+}
+@media (orientation: landscape) {
+  .shell-nav.is-tucked { transform: translate(-80px, -50%) scale(.94); }
+  /* Stacked at the foot of the left edge, where the dock was. */
+  .shell-mini {
+    left: calc(var(--dock-edge) + 4px);
+    bottom: max(20px, env(safe-area-inset-bottom, 0px));
+    flex-direction: column;
+    gap: 9px;
+    transform: translateX(-50px);
+  }
+  .shell-mini-btn { width: 48px; height: 48px; }
+  .shell-mini-btn svg { width: 20px; height: 20px; }
+}
+
 /* ── More: theme, settings, sign-out, the sync alert ──────────────────── */
 .shell-more-scrim { position: fixed; inset: 0; z-index: 299; }
 .shell-more-menu {
@@ -334,7 +400,7 @@
 /* Translucency is never the only thing holding the dock up: without it, the
    same dock, solid. */
 @media (prefers-reduced-transparency: reduce) {
-  .shell-nav {
+  .shell-nav, .shell-mini-btn {
     background: var(--dock-solid);
     border-color: var(--dock-solid-edge);
     -webkit-backdrop-filter: none;
@@ -342,12 +408,16 @@
   }
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .shell-nav { background: var(--dock-solid); border-color: var(--dock-solid-edge); }
+  .shell-nav, .shell-mini-btn { background: var(--dock-solid); border-color: var(--dock-solid-edge); }
 }
 @media (prefers-reduced-motion: reduce) {
   .shell-nav-item,
-  .shell-nav-item::after { transition: none; }
-  .shell-nav-item:active { transform: none; }
+  .shell-nav-item::after,
+  .shell-nav.is-retracting,
+  .shell-mini,
+  .shell-mini-btn { transition: none; }
+  .shell-nav-item:active,
+  .shell-mini-btn:active { transform: none; }
 }
 
 /* ── A screen that failed to draw (ui/CrashScreen.tsx) ────────────────── */

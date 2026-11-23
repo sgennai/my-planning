@@ -78,7 +78,8 @@ export function IntakeScreen({ data, onPersist, open: asked = null, onOpened }: 
 
   return (
     <div className="ik" style={{ '--ik-scale': scale } as CSSProperties}>
-      <div className="ik-nav">
+      {/* The reader is the whole screen, with its own controls: no places above it. */}
+      {!(place === 'articles' && open) && <div className="ik-nav">
         <nav className="ik-places" aria-label="Intake">
           {PLACES.map(p => (
             <button
@@ -105,7 +106,7 @@ export function IntakeScreen({ data, onPersist, open: asked = null, onOpened }: 
             aria-busy={busy}
           ><IconRefresh /></button>
         )}
-      </div>
+      </div>}
       {place === 'websites' && <WebsitesLibrary content={content} onChange={changeContent} />}
       {place === 'articles' && missing && !open && (
         <p className="ik-jump-note" role="status">That article isn’t in your Intake library on this device. Sync with Instapaper, then open it from Takeaways again.</p>

@@ -43,8 +43,20 @@
   --ikr-font: 'Literata', Georgia, serif;
   --ikr-display: 'Space Grotesk', 'Inter', sans-serif;
   --ikr-ui: 'Inter', system-ui, sans-serif;
-  /* What the end of the article and the panel keep clear of: the pill in portrait, else the home indicator. */
-  --ikr-clear: var(--ikr-foot, env(safe-area-inset-bottom, 0px));
+  /* The floating controls (no dock in the reader): the band at the top they sit in, the gap at the foot, and
+     what the end of the article and the panel keep clear of (the foot's controls). */
+  --ikr-top-gap: max(12px, calc(env(safe-area-inset-top, 0px) + 8px));
+  --ikr-band: calc(var(--ikr-top-gap) + 48px);
+  --ikr-bottom-gap: max(16px, env(safe-area-inset-bottom, 0px));
+  --ikr-clear: calc(var(--ikr-bottom-gap) + 48px + 16px);
+  /* Their glass: soft, see-through, a fine edge; the menu a little more opaque, its export layer more. */
+  --ikr-glass: rgba(255, 255, 255, .72);
+  --ikr-glass-edge: rgba(45, 58, 96, .11);
+  --ikr-glass-shadow: 0 8px 28px rgba(20, 28, 50, .12), 0 2px 6px rgba(20, 28, 50, .05);
+  --ikr-menu-glass: rgba(255, 255, 255, .86);
+  --ikr-sub-glass: rgba(255, 255, 255, .96);
+  --ikr-sep: rgba(45, 58, 96, .12);
+  --ikr-menu-recede: .8;
   --ikr-pic-max: min(70svh, 820px);
   --ikr-hero-max: min(52svh, 430px);
   flex: 1;
@@ -52,6 +64,11 @@
   display: flex;
 }
 .ikr[data-theme="sepia"] {
+  --ikr-glass: rgba(251, 245, 232, .74);
+  --ikr-glass-edge: rgba(135, 124, 88, .2);
+  --ikr-menu-glass: rgba(250, 243, 229, .9);
+  --ikr-sub-glass: rgba(252, 247, 237, .97);
+  --ikr-sep: rgba(135, 124, 88, .2);
   --ikr-paper: #f7efdf;
   --ikr-ink: #453b2e;
   --ikr-soft: #6b5d49;
@@ -73,6 +90,14 @@
   --ikr-warn: #7d4310;
 }
 .ikr[data-theme="dark"] {
+  --ikr-glass: rgba(46, 48, 56, .74);
+  --ikr-glass-edge: rgba(255, 255, 255, .14);
+  --ikr-glass-shadow: 0 8px 28px rgba(0, 0, 0, .38), 0 2px 6px rgba(0, 0, 0, .2);
+  --ikr-menu-glass: rgba(44, 47, 57, .9);
+  --ikr-sub-glass: rgba(58, 62, 74, .97);
+  --ikr-sep: rgba(255, 255, 255, .12);
+  /* Light text on dark glass reads as further back only a little lower. */
+  --ikr-menu-recede: .75;
   --ikr-paper: #111a2b;
   --ikr-ink: #e9edf4;
   --ikr-soft: #a3b1c5;
@@ -96,9 +121,6 @@
   --ikr-danger: #ffb3bb;
 }
 .ikr[data-font="sans"] { --ikr-font: 'Inter', system-ui, sans-serif; }
-@media (orientation: portrait) {
-  .ik { --ikr-foot: calc(var(--dock-top) + var(--sp-4)); }
-}
 
 .ikr-frame {
   position: relative;
@@ -138,30 +160,81 @@
   scrollbar-width: thin;
 }
 
-/* ── The bar ─────────────────────────────────────────────────────────────── */
-.ikr-chrome {
-  position: sticky;
-  top: 0;
-  z-index: 11;
+/* ── The controls: floating, out of the way as you read ─────────────────── */
+/* The text's column holds them (beside the panel, never over it): Back at the top left, a glass toolbar at
+   the top right, Finished and Keep offline at the foot on the right, and the reading line's progress along
+   the top edge. Scrolling down sends the top ones up off the screen and the foot's down (data-immersed on
+   .ikr, set without a render); scrolling up brings both back. Transform and opacity only. */
+.ikr-scroll, .ikr-float { grid-area: 1 / 1; }
+.ikr-float { position: relative; z-index: 12; min-width: 0; pointer-events: none; }
+.ikr-float.is-raised { z-index: 33; }
+.ikr-top, .ikr-bottom {
+  position: absolute;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
+  transition: transform 200ms cubic-bezier(.22, .8, .25, 1), opacity 180ms ease, visibility 0s;
+}
+.ikr-top {
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--ikr-band);
+  box-sizing: border-box;
   justify-content: space-between;
   gap: 10px;
-  min-height: 60px;
-  padding: 9px 28px;
+  padding: var(--ikr-top-gap) max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px));
+}
+.ikr-bottom { right: max(16px, env(safe-area-inset-right, 0px)); bottom: var(--ikr-bottom-gap); }
+/* Back at once (focusable as they slide in); hidden only once they have gone. */
+.ikr[data-immersed] .ikr-top { transform: translateY(calc(-1 * var(--ikr-band) - 20px)); opacity: 0; visibility: hidden; transition-delay: 0s, 0s, 200ms; }
+.ikr[data-immersed] .ikr-bottom { transform: translateY(calc(48px + var(--ikr-bottom-gap) + 20px)); opacity: 0; visibility: hidden; transition-delay: 0s, 0s, 200ms; }
+.ikr-fab, .ikr-capsule {
+  pointer-events: auto;
   box-sizing: border-box;
-  background: var(--ikr-bar);
-  border-bottom: 1px solid var(--ikr-line-c);
+  border: 1px solid var(--ikr-glass-edge);
+  background: var(--ikr-glass);
+  -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  backdrop-filter: blur(16px) saturate(1.3);
+  box-shadow: var(--ikr-glass-shadow);
+  color: var(--ikr-ink);
 }
-.ikr-chrome-side { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.ikr-caption {
-  max-width: 280px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font: 650 calc(11 * var(--tpx)) / 1.3 var(--ikr-ui);
-  color: var(--ikr-soft);
+.ikr-fab {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: 50%;
+  touch-action: manipulation;
 }
+.ikr-capsule { display: flex; align-items: center; height: 48px; padding: 0 3px; border-radius: 999px; }
+.ikr-tool {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  touch-action: manipulation;
+  transition: background-color 140ms ease, transform 140ms cubic-bezier(.2, .8, .2, 1);
+}
+.ikr-fab svg, .ikr-tool svg { width: 22px; height: 22px; }
+.ikr-fab:active, .ikr-tool:active { transform: scale(.92); }
+.ikr-tool.is-active, .ikr-panel-toggle.is-open { background: var(--ikr-tint); color: #5149d6; }
+.ikr-tool.is-on { background: #e4efe9; color: #2f6a52; }
+.ikr[data-theme="dark"] .ikr-tool.is-active,
+.ikr[data-theme="dark"] .ikr-panel-toggle.is-open { color: #c4c0ff; }
+.ikr[data-theme="dark"] .ikr-tool.is-on { background: #23413a; color: #bfe3d2; }
+.ikr-tool:disabled { opacity: .45; }
+@media (hover: hover) {
+  .ikr-fab:hover, .ikr-tool:not(:disabled):not(.is-on):hover { background-color: var(--ikr-tint); }
+}
+/* The older icon buttons (the picture viewer's close). */
 .ikr-icon {
   position: relative;
   flex: none;
@@ -176,31 +249,112 @@
   color: var(--ikr-soft);
   touch-action: manipulation;
 }
-/* 44px to the touch. */
 .ikr-icon::after { content: ''; position: absolute; inset: -4.5px; }
 .ikr-icon svg { width: 18px; height: 18px; }
-.ikr-icon--text { font: 700 17px/1 var(--ikr-ui); }
-.ikr-icon.is-active { background: var(--ikr-tint); border-color: rgba(137, 149, 175, .2); color: #5149d6; }
-.ikr-icon.is-on { background: #e4efe9; border-color: #bfd4c8; color: #476b56; }
-.ikr-panel-toggle.is-open { color: #6b64c1; background: rgba(240, 240, 255, .7); border-color: rgba(105, 96, 192, .17); }
-.ikr[data-theme="dark"] .ikr-icon.is-active,
-.ikr[data-theme="dark"] .ikr-panel-toggle.is-open { color: #c4c0ff; background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .14); }
-.ikr[data-theme="dark"] .ikr-icon.is-on { background: #23413a; border-color: #3b6457; color: #bfe3d2; }
-@media (hover: hover) {
-  .ikr-icon:hover { background: var(--ikr-tint); border-color: rgba(137, 149, 175, .2); color: #5149d6; }
-  .ikr[data-theme="dark"] .ikr-icon:hover { color: #c4c0ff; }
+@media (hover: hover) { .ikr-icon:hover { background: var(--ikr-tint); color: #5149d6; } }
+.ikr-caption {
+  max-width: 280px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 650 calc(11 * var(--tpx)) / 1.3 var(--ikr-ui);
+  color: var(--ikr-soft);
 }
-.ikr-divider { width: 1px; height: 22px; margin: 0 2px; background: var(--ikr-line-c); }
-.ikr-progress { position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; background: rgba(199, 216, 228, .25); pointer-events: none; }
+/* How far you have read: a hairline along the top, always there. */
+.ikr-progress { position: absolute; z-index: 1; top: 0; left: 0; right: 0; height: 2px; background: rgba(199, 216, 228, .25); pointer-events: none; }
 .ikr-progress-fill { height: 100%; background: #0c6a83; transform-origin: 0 50%; transform: scaleX(0); }
 .ikr[data-theme="dark"] .ikr-progress-fill { background: #5fb8d0; }
+
+/* ── The More menu, and Export options over its lower part ───────────────── */
+.ikr-menu-catch { position: fixed; z-index: 0; inset: 0; pointer-events: auto; }
+.ikr-menu {
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--ikr-band) + 6px);
+  right: max(14px, env(safe-area-inset-right, 0px));
+  width: min(300px, calc(100% - 28px));
+  max-height: calc(100% - var(--ikr-band) - 6px - var(--ikr-bottom-gap));
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  pointer-events: auto;
+  border: 1px solid var(--ikr-glass-edge);
+  border-radius: 26px;
+  background: var(--ikr-menu-glass);
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+  backdrop-filter: blur(18px) saturate(1.25);
+  box-shadow: 0 20px 50px rgba(14, 21, 36, .22), 0 3px 10px rgba(14, 21, 36, .08);
+  color: var(--ikr-ink);
+  font-family: var(--ikr-ui);
+  transform-origin: top right;
+  animation: ikr-menu-in 160ms cubic-bezier(.2, .8, .2, 1) both;
+}
+.ikr-menu-main {
+  min-height: 0;
+  overflow: auto;
+  padding: 7px;
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+/* Export options open: the menu recedes behind its second layer, gently (Matter's reference): still clearly
+   itself, only the layer in front can be used (inert). Per reading theme: --ikr-menu-recede. */
+.ikr-menu.has-sub .ikr-menu-main { opacity: var(--ikr-menu-recede); transform: scale(.985); transform-origin: top center; }
+.ikr-menu-group + .ikr-menu-group { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--ikr-sep); }
+.ikr-menu-group { position: relative; }
+.ikr-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  min-height: 46px;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: inherit;
+  font: 500 calc(15 * var(--tpx)) / 1.25 var(--ikr-ui);
+  text-align: left;
+  text-decoration: none;
+  touch-action: manipulation;
+}
+.ikr-menu-item svg { flex: none; width: 21px; height: 21px; }
+.ikr-menu-aa { flex: none; width: 21px; font: 600 15px/1 var(--ikr-ui); letter-spacing: -.02em; text-align: center; }
+.ikr-menu-item:disabled { opacity: .45; }
+.ikr-menu-item[aria-checked="true"] svg { color: #2f6a52; }
+.ikr[data-theme="dark"] .ikr-menu-item[aria-checked="true"] svg { color: #9fd8bf; }
+.ikr-menu-item[aria-checked="true"]::after { content: "On"; margin-left: auto; font-size: calc(12 * var(--tpx)); font-weight: 600; color: var(--ikr-soft); }
+.ikr-menu-item:active { background: var(--ikr-tint); }
+@media (hover: hover) { .ikr-menu-item:not(:disabled):hover { background: var(--ikr-tint); } }
+.ikr-menu-chev { margin-left: auto; font-size: 20px; line-height: 1; color: var(--ikr-soft); transition: transform 160ms ease; }
+.ikr-menu-chev.is-down { transform: rotate(90deg); }
+.ikr-menu-sub {
+  position: absolute;
+  z-index: 2;
+  left: -1px;
+  right: -1px;
+  bottom: -1px;
+  box-sizing: border-box;
+  padding: 7px;
+  border: 1px solid var(--ikr-glass-edge);
+  border-radius: 26px;
+  background: var(--ikr-sub-glass);
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+  backdrop-filter: blur(18px) saturate(1.25);
+  box-shadow: 0 -8px 26px rgba(14, 21, 36, .12), 0 14px 36px rgba(14, 21, 36, .18);
+  transform-origin: bottom center;
+  animation: ikr-sub-in 160ms cubic-bezier(.2, .8, .2, 1) both;
+}
+.ikr-menu-subhead { font-weight: 650; }
+.ikr-menu-sub .ikr-menu-group { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--ikr-sep); }
+@keyframes ikr-menu-in { from { opacity: 0; transform: scale(.97) translateY(-5px); } to { opacity: 1; transform: none; } }
+@keyframes ikr-sub-in { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
 
 /* ── The article ─────────────────────────────────────────────────────────── */
 .ikr-essay {
   width: calc(100% - 74px);
   max-width: var(--ikr-measure, 690px);
   margin: 0 auto;
-  padding: 35px 0 calc(105px + var(--ikr-clear));
+  padding: calc(var(--ikr-band) + 35px) 0 calc(105px + var(--ikr-clear));
   font-family: var(--ikr-font);
   font-size: calc(var(--ikr-size-n, 19) * var(--tpx));
   line-height: var(--ikr-line, 1.75);
@@ -387,9 +541,10 @@
 /* ── Popovers: appearance, contents ─────────────────────────────────────── */
 .ikr-pop {
   position: absolute;
-  z-index: 32;
-  top: 66px;
-  max-height: calc(100% - 83px - var(--ikr-clear));
+  z-index: 2;
+  top: calc(var(--ikr-band) + 6px);
+  max-height: calc(100% - var(--ikr-band) - 6px - var(--ikr-bottom-gap));
+  pointer-events: auto;
   overflow: auto;
   padding: 19px;
   box-sizing: border-box;
@@ -400,8 +555,20 @@
   box-shadow: 0 18px 50px rgba(39, 53, 83, .2);
   font-family: var(--ikr-ui);
 }
-.ikr-appearance { right: 15px; width: 315px; }
-.ikr-contents { left: 10px; width: 270px; }
+/* Appearance: a floating sheet at the foot, rounded, its handle on top (Matter's), with the reader's own settings. */
+.ikr-appearance {
+  top: auto;
+  bottom: var(--ikr-bottom-gap);
+  right: max(12px, env(safe-area-inset-right, 0px));
+  width: min(400px, calc(100% - 24px));
+  padding-top: 26px;
+  border-radius: 26px;
+  box-shadow: 0 22px 60px rgba(20, 28, 50, .26), 0 3px 10px rgba(20, 28, 50, .08);
+  animation: ikr-sheet-in 200ms cubic-bezier(.2, .8, .2, 1) both;
+}
+.ikr-appearance::before { content: ""; position: absolute; top: 9px; left: 50%; width: 38px; height: 4px; margin-left: -19px; border-radius: 2px; background: #c6ccd6; }
+.ikr-contents { right: max(14px, env(safe-area-inset-right, 0px)); width: 290px; border-radius: 22px; animation: ikr-menu-in 160ms cubic-bezier(.2, .8, .2, 1) both; transform-origin: top right; }
+@keyframes ikr-sheet-in { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
 .ikr-pop-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .ikr-pop-head h2 { margin: 0; font: 700 calc(15 * var(--tpx)) / 1.3 'Space Grotesk', 'Inter', sans-serif; }
 .ikr-close {
@@ -452,6 +619,27 @@
 .ikr-toc .is-sub button { padding-left: 34px; color: #4d5a6f; }
 .ikr-toc span { padding-right: 9px; font-size: calc(10 * var(--tpx)); font-weight: 750; letter-spacing: .1em; color: #0c6a83; }
 @media (hover: hover) { .ikr-toc button:hover { background: #e0eafa; color: #2b486d; } }
+
+/* The sheets in the reading theme: Sepia and Dark. */
+.ikr[data-theme="sepia"] .ikr-pop { background: #fbf5e8; border-color: #e0d6c3; color: #453b2e; }
+.ikr[data-theme="sepia"] :is(.ikr-set-label, .ikr-range-label, .ikr-pop-note) { color: #6b5d49; }
+.ikr[data-theme="sepia"] .ikr-seg { background: #f3ead8; border-color: #e0d6c3; color: #5c4f3c; }
+.ikr[data-theme="sepia"] .ikr-seg[aria-pressed="true"] { background: #ece6ff; border-color: #b4aee8; color: #3d35a8; }
+.ikr[data-theme="sepia"] .ikr-toc button { color: #4f4436; }
+.ikr[data-theme="dark"] .ikr-pop { background: #1c2436; border-color: #364057; color: #e9edf4; box-shadow: 0 22px 60px rgba(0, 0, 0, .5); }
+.ikr[data-theme="dark"] .ikr-appearance::before { background: #4a5570; }
+.ikr[data-theme="dark"] :is(.ikr-set-label, .ikr-range-label, .ikr-pop-note) { color: #a3b1c5; }
+.ikr[data-theme="dark"] .ikr-pop .ikr-close { color: #a3b1c5; }
+.ikr[data-theme="dark"] .ikr-seg { background: #252f45; border-color: #3a4560; color: #c9d3e3; }
+.ikr[data-theme="dark"] .ikr-seg[aria-pressed="true"] { background: #33366e; border-color: #8a88e8; color: #ecebff; }
+.ikr[data-theme="dark"] .ikr-range input { accent-color: #a29dff; }
+.ikr[data-theme="dark"] .ikr-toc button { color: #d5ddeb; }
+.ikr[data-theme="dark"] .ikr-toc .is-sub button { color: #b9c4d6; }
+.ikr[data-theme="dark"] .ikr-toc span { color: #7cc7dc; }
+@media (hover: hover) {
+  .ikr[data-theme="sepia"] .ikr-toc button:hover { background: #f0e5cf; }
+  .ikr[data-theme="dark"] .ikr-toc button:hover { background: #26304a; color: #fff; }
+}
 
 /* ── Active Reading ──────────────────────────────────────────────────────── */
 .ikr-panel {
@@ -755,17 +943,15 @@
 
 /* ── Narrower readers ────────────────────────────────────────────────────── */
 @container ikr (max-width: 799px) {
-  .ikr-chrome { min-height: 55px; padding: 8px 14px; }
-  .ikr-essay { width: calc(100% - 48px); padding-top: 25px; }
+  .ikr-essay { width: calc(100% - 48px); padding-top: calc(var(--ikr-band) + 25px); }
 }
 @media (max-width: 600px) {
-  .ikr-caption { display: none; }
-  .ikr-chrome { padding: 7px 8px; }
-  .ikr-chrome-side { gap: 3px; }
-  .ikr-essay { width: calc(100% - 34px); padding-top: 26px; }
+  .ikr-essay { width: calc(100% - 34px); padding-top: calc(var(--ikr-band) + 26px); }
   .ikr-deck { font-size: calc(15 * var(--tpx)); }
-  .ikr-appearance { right: 4px; left: 4px; width: auto; }
-  .ikr-contents { left: 4px; right: 4px; width: auto; }
+  .ikr-appearance { right: 8px; left: 8px; width: auto; }
+  .ikr-contents { left: 8px; right: 8px; width: auto; }
+  .ikr-top { padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); }
+  .ikr-bottom { right: max(12px, env(safe-area-inset-right, 0px)); }
   .ikr-frame.is-overlay .ikr-panel { width: min(88%, 350px); padding: 19px 15px 0; }
 }
 @media (max-width: 600px) {
@@ -775,4 +961,34 @@
 @media (prefers-reduced-motion: reduce) {
   .ikr-stage, .ikr-switch-track, .ikr-switch-track span { transition: none; }
   .ikr-toast span { animation: none; }
+  .ikr-top, .ikr-bottom, .ikr-tool, .ikr-menu-main, .ikr-menu-chev { transition: none; }
+  .ikr-menu, .ikr-menu-sub, .ikr-appearance, .ikr-contents { animation: none; }
+  .ikr-fab:active, .ikr-tool:active { transform: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .ikr-fab, .ikr-capsule, .ikr-menu, .ikr-menu-sub { background: var(--ikr-paper); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .ikr-fab, .ikr-capsule, .ikr-menu, .ikr-menu-sub { background: var(--ikr-paper); }
+}
+
+/* ── Print or save as PDF: the article alone, all of it ──────────────────── */
+@media print {
+  @page { margin: 16mm 15mm; }
+  .shell-nav, .shell-mini, .shell-more-menu, .ik-nav, .ikr-float, .ikr-panel, .ikr-backdrop, .ikr-toast,
+  .ikr-selbar, .ikr-foot, .ikr-whole, .ikr-notice, dialog { display: none !important; }
+  html, body, #root, .shell, .shell-main, .ik, .ikr, .ikr-frame, .ikr-stage, .ikr-scroll {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    position: static !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+  .ikr { --ikr-paper: #fff; --ikr-ink: #111; --ikr-soft: #444; color: #111; }
+  .ikr-essay { width: auto !important; max-width: none; margin: 0; padding: 0 !important; color: #111; font-size: 11.5pt; }
+  .ikr-body img, .ikr-hero img { break-inside: avoid; max-height: 230mm; }
+  .ikr-body h2, .ikr-body h3 { break-after: avoid; }
 }

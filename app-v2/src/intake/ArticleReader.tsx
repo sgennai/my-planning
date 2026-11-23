@@ -1,8 +1,14 @@
 // Intake 2.0 Phase 2: the Paper Sanctuary reader, after the approved prototype (intake-reader.html: Concept 01
 // with the Active Reading panel of Concept 10). The article on paper (Literata, three reading themes, the
-// size, spacing and measure yours, on this device), a sticky bar (back, contents, appearance, Active
-// Reading, Finished) with the reading line along its foot, the panel beside the text where there is room,
-// over it where there isn't.
+// size, spacing and measure yours, on this device), the panel beside the text where there is room, over it
+// where there isn't.
+//
+// Its controls (the Matter-inspired study, articles-matter-navigation.html): no global navigation here at all
+// (ui/dock.ts); Back at the top left, a small glass toolbar at the top right (contents, Active Reading, share,
+// More), Finished and Keep offline at the foot on the right. Scrolling down sends them off the screen (up and
+// down); scrolling up, even a little, the top of the article, a tap on the text or Tab brings them back. Only
+// your own scrolling counts: a place put back, a jump, a picture arriving or a new size never does. They step
+// aside while words are selected. The reading line stays where the bar's foot was (`line()`).
 //
 // Your place: a block of text and how far through it (place.ts), noted as you scroll and put back
 // whenever the text reflows without you scrolling (a new size, width or font, the panel, a rotation), and
@@ -31,7 +37,10 @@ import { recallPrefs, rememberPrefs, withPrefs, type ReaderPrefs } from './reade
 import { loadReaderFont } from './reader-font';
 import { Appearance, Contents, ActiveReading, Icon, HeroImage, PictureViewer, type Viewing } from './ReaderParts';
 import { useReaderNotes, type ContentChange, type JumpTarget } from './ReaderNotes';
+import { ReaderMenu } from './ReaderMenu';
 import type { FetchOutcome } from './sync';
+import { useDockMode, type DockMode } from '../ui/dock';
+import { clampedTop, scrollDirection } from '../ui/scroll-direction';
 
 type Log = { progressLog?: unknown[]; content?: unknown[] } & Record<string, unknown>;
 export type Persist = (mutator: (current: Log) => Log) => void;
@@ -68,6 +77,8 @@ const REST_MS = 1200;
 const PANEL_BESIDE = 850;
 
 const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
+/** No global navigation in the reader. */
+const NO_DOCK: DockMode = { kind: 'none' };
 const DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 /** A long title is set smaller, so the opening stays a few lines high (in characters: 2.1). */
 const titleLength = (t: string) => (t.length > 150 ? 'longest' : t.length > 110 ? 'longer' : t.length > 70 ? 'long' : undefined);
@@ -82,7 +93,12 @@ export function ArticleReader({ article, reading, content, onBack, onPersist, fe
   const [keepNote, setKeepNote] = useState<string | null>(null);
   const [keepBusy, setKeepBusy] = useState(false);
   const [shownProgress, setShownProgress] = useState(reading?.progress ?? 0);
+  const [menuOpen, setMenuOpen] = useState(false);
+  useDockMode(NO_DOCK);
 
+  const rootRef = useRef<HTMLDivElement>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const moreRef = useRef<HTMLButtonElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -149,6 +165,31 @@ export function ArticleReader({ article, reading, content, onBack, onPersist, fe
   const pressing = useRef(false);
   const rest = useRef(0);
 
+  // ── The controls: out of the way as you read ────────────────────────────
+  /** Hidden (sent off the screen): an attribute on the reader and `inert` on the controls, no render. */
+  const hidden = useRef(false);
+  /** A menu, a sheet, the note editor, words selected: the controls stay as they are while it lasts. */
+  const held = useRef(false);
+  /** Where the reader itself just put the scroll position: the scroll that follows is not yours. */
+  const quietTop = useRef<number | null>(null);
+  /** The reader moved (or kept) the scroll position itself. Good for the scroll that follows, if any: a write
+   *  that changed nothing brings none, so the mark goes after a frame, never to be taken for a later move. */
+  const markQuiet = (sc: HTMLElement) => {
+    const at = sc.scrollTop;
+    quietTop.current = at;
+    requestAnimationFrame(() => { if (quietTop.current === at) quietTop.current = null; });
+  };
+  const setHidden = useCallback((h: boolean) => {
+    if (hidden.current === h) return;
+    hidden.current = h;
+    rootRef.current?.toggleAttribute('data-immersed', h);
+    for (const el of [chromeRef.current, bottomRef.current]) {
+      if (!el) continue;
+      el.toggleAttribute('inert', h);
+      if (h) el.setAttribute('aria-hidden', 'true'); else el.removeAttribute('aria-hidden');
+    }
+  }, []);
+
   /** Where reading happens: just under the bar. */
   const line = () => (scrollRef.current?.getBoundingClientRect().top ?? 0) + (chromeRef.current?.offsetHeight ?? 0) + 12;
   const measure = useCallback(() => {
@@ -166,6 +207,7 @@ export function ArticleReader({ article, reading, content, onBack, onPersist, fe
     if (!sc || !body) return;
     goTo(sc, body, restoring.current ?? place.current, line());
     ownTop.current = sc.scrollTop;
+    markQuiet(sc);
   }, []);
   /**
    * A change to the page (a picture arriving or going) that leaves your place where it is, in the same frame:
@@ -177,7 +219,7 @@ export function ArticleReader({ article, reading, content, onBack, onPersist, fe
     const sc = scrollRef.current, body = bodyRef.current;
     if (restoring.current) {
       change();
-      if (sc && body) { goTo(sc, body, restoring.current, line()); ownTop.current = sc.scrollTop; }
+      if (sc && body) { goTo(sc, body, restoring.current, line()); ownTop.current = sc.scrollTop; markQuiet(sc); }
       return;
     }
     const at = sc && body && sc.scrollTop >= 4 ? placeAt(body, line(), hint.current) : null;
@@ -188,6 +230,7 @@ export function ArticleReader({ article, reading, content, onBack, onPersist, fe
     const now = block.getBoundingClientRect();
     if (Math.abs(now.height - before.height) >= 0.5) goTo(sc, body, at, line());
     else if (Math.abs(now.top - before.top) >= 0.5) sc.scrollTop += now.top - before.top;
+    markQuiet(sc);
   }, []);
 
   // ── The pictures' signatures ────────────────────────────────────────────
@@ -239,14 +282,25 @@ export function ArticleReader({ article, reading, content, onBack, onPersist, fe
     const onKey = (e: KeyboardEvent) => {
       if (SCROLL_KEYS.has(e.key) && !(e.target as Element | null)?.closest?.('button, a, input, select, textarea, [contenteditable]')) onInput();
     };
+    const direction = scrollDirection();
     const onScroll = () => {
       if (restoring.current && (ownTop.current === null || Math.abs(sc.scrollTop - ownTop.current) > 2)) restoring.current = null;
-      if (pressing.current || Date.now() - inputAt.current < YOURS_MS) {
+      const mine = pressing.current || Date.now() - inputAt.current < YOURS_MS;
+      if (mine) {
         touched.current = true;
         yourScrollAt.current = Date.now();
         window.clearTimeout(rest.current);
         rest.current = window.setTimeout(save, REST_MS);
       }
+      // The controls: your move down hides them, up or the top shows them. A position the reader put the
+      // page at (a place, a jump, a picture, a reflow) only moves where the next move counts from.
+      // The top of the article always shows them: there they sit above the text.
+      const t = clampedTop(sc);
+      if (quietTop.current !== null && Math.abs(sc.scrollTop - quietTop.current) < 1) { quietTop.current = null; direction.rebase(t); }
+      else if (t <= 8) { direction.rebase(t); setHidden(false); }
+      else if (held.current) direction.rebase(t);
+      else if (mine) { const d = direction.step(t); if (d) setHidden(d === 'hide'); }
+      else direction.rebase(t);
       if (!frame) frame = requestAnimationFrame(() => { frame = 0; measure(); });
     };
     // Whatever reflows the text while you aren't scrolling puts your place back.
@@ -283,7 +337,7 @@ export function ArticleReader({ article, reading, content, onBack, onPersist, fe
       window.removeEventListener('pagehide', save);
       save(); // leaving the article
     };
-  }, [measure, hold, save, view.state]);
+  }, [measure, hold, save, setHidden, view.state]);
 
   // Back to your place once the article is drawn; and again after anything that reflows it by your hand.
   useLayoutEffect(() => {
@@ -319,6 +373,7 @@ export function ArticleReader({ article, reading, content, onBack, onPersist, fe
       measure();
     }
     ownTop.current = sc.scrollTop;
+    markQuiet(sc);
   }, [save, measure]);
 
   // ── The panel, the bar's popovers ───────────────────────────────────────
@@ -343,39 +398,60 @@ export function ArticleReader({ article, reading, content, onBack, onPersist, fe
     closeSheet: () => setPrefs({ panel: false }), showPassage, jump, onJumped: () => onJumped?.(),
   });
 
+  /** The More menu closed; `back`: focus returns to ⋯ (a keyboard close). */
+  const closeMenu = (back: boolean) => {
+    setMenuOpen(false);
+    if (back) requestAnimationFrame(() => moreRef.current?.focus({ preventScroll: true }));
+  };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // The picture full size and the note editor close themselves.
       if (e.key !== 'Escape' || viewing || notes.editing) return;
-      if (popover) { setPopover(null); return; }
+      if (menuOpen) { closeMenu(true); return; }
+      if (popover) { setPopover(null); moreRef.current?.focus({ preventScroll: true }); return; }
       if (overlay) setPrefs({ panel: false });
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   });
 
+  // A menu or a sheet keeps the controls in sight; words selected (or a highlight's bar) send them away, so they
+  // never cover the selection or its handles. Either way scrolling leaves them as they are while it lasts.
+  useEffect(() => {
+    held.current = menuOpen || !!popover || notes.editing || notes.active || !!viewing;
+    if (menuOpen || popover) setHidden(false);
+    else if (notes.active) setHidden(true);
+  }, [menuOpen, popover, notes.editing, notes.active, viewing, setHidden]);
+  // Tab brings them back, so the keyboard can reach them.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Tab') setHidden(false); };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, [setHidden]);
+
   // ── Finished, Keep offline ──────────────────────────────────────────────
   const toggleFinished = () => onPersist(d => ({ ...d, progressLog: withFinished(d.progressLog, id, !finished), lastModified: new Date().toISOString() }));
   const toggleKeep = async () => {
     if (keepBusy) return;
+    const tell = (text: string) => { setKeepNote(text); if (!panelOpen) notes.say(text, 3200); };
     if (article.keep) {
       keptBy.current = undefined;
       await releaseImages(id);
       await update({ ...article, keep: false });
-      setKeepNote('No longer kept offline. Its text stays on this device while it is unread.');
+      tell('No longer kept offline. Its text stays on this device while it is unread.');
       return;
     }
     setKeepBusy(true);
     keptBy.current = id;
     await update({ ...article, keep: true });
     const urls = [...new Set([...(hero && !heroInBody ? [hero] : []), ...(clean?.images ?? [])])].filter(u => !isInline(u));
-    if (!urls.length) setKeepNote('Kept offline.');
+    if (!urls.length) tell('Kept offline.');
     else {
       setKeepNote(`Keeping its pictures offline: 0 of ${urls.length}`);
       await signing.current;
       const out = await keepImages(id, urls.map(url => ({ url, sig: sigFor(url) })), done => setKeepNote(`Keeping its pictures offline: ${done} of ${urls.length}`));
       const missed = out.failed + out.full;
-      setKeepNote(!missed ? `Kept offline, with its ${out.kept === 1 ? 'picture' : `${out.kept} pictures`}.`
+      tell(!missed ? `Kept offline, with its ${out.kept === 1 ? 'picture' : `${out.kept} pictures`}.`
         : out.full ? `Kept offline, with ${out.kept} of its ${urls.length} pictures: the space for offline pictures is full.`
         : `Kept offline, with ${out.kept} of its ${urls.length} pictures: ${missed === 1 ? "one couldn't" : `${missed} couldn't`} be fetched.`);
     }
@@ -406,6 +482,7 @@ export function ArticleReader({ article, reading, content, onBack, onPersist, fe
     touched.current = true;
     restoring.current = null;
     sc.scrollTop += h.getBoundingClientRect().top - line();
+    markQuiet(sc);
     measure();
     window.clearTimeout(rest.current);
     rest.current = window.setTimeout(save, REST_MS);
@@ -423,29 +500,72 @@ export function ArticleReader({ article, reading, content, onBack, onPersist, fe
   const title = titleOf(article);
   const status = finished ? 'finished' : shownProgress > 0.02 ? 'progress' : 'unread';
 
+  // Share and Print (export): the system's own share sheet with the original's address, and the print sheet
+  // (which also saves a PDF), with a print layout of the article alone (intake-reader.css). Nothing else.
+  const canShare = !!article.url && typeof navigator.share === 'function';
+  const share = () => {
+    if (!article.url) return;
+    navigator.share({ title, url: article.url }).catch((e: unknown) => {
+      if ((e as Error | null)?.name !== 'AbortError') notes.say("Couldn't open the share sheet.");
+    });
+  };
+  const print = () => requestAnimationFrame(() => window.print());
+  // An iPhone or iPad Home Screen app ignores window.print() (a Safari tab prints): Print isn't offered there,
+  // rather than shown and doing nothing. `standalone` is Safari's Home Screen flag; touch points keep a Mac's
+  // web app (no touch) printing.
+  const homeScreen = (navigator as Navigator & { standalone?: boolean }).standalone === true && navigator.maxTouchPoints > 1;
+  const exports = [
+    ...(canShare ? [{ id: 'share', label: 'Share link', icon: <Icon name="share" />, onSelect: share }] : []),
+    ...(clean && !homeScreen ? [{ id: 'print', label: 'Print or save as PDF', icon: <Icon name="print" />, onSelect: print }] : []),
+  ];
+  const menuGroups = [
+    [
+      { id: 'appearance', label: 'Appearance', icon: <span className="ikr-menu-aa" aria-hidden>Aa</span>, onSelect: () => setPopover('appearance') },
+      ...(article.url ? [{ id: 'original', label: 'Open original', icon: <Icon name="original" />, href: article.url }] : []),
+    ],
+    [
+      { id: 'panel', label: 'Active Reading', icon: <Icon name="panel" />, checked: panelOpen, onSelect: togglePanel },
+      { id: 'keep', label: 'Keep offline', icon: <Icon name="offline" />, checked: !!article.keep, disabled: keepBusy || view.state !== 'ready', onSelect: () => void toggleKeep() },
+      { id: 'finished', label: 'Finished', icon: <Icon name={finished ? 'done' : 'circle'} />, checked: finished, onSelect: toggleFinished },
+    ],
+  ];
+
   return (
-    <div className="ikr" data-theme={prefs.theme} data-font={prefs.font} style={style}>
+    <div className="ikr" data-theme={prefs.theme} data-font={prefs.font} style={style} ref={rootRef}>
       <div className={`ikr-frame${panelOpen ? ' is-panel' : ''}${overlay ? ' is-overlay' : ''}`} ref={frameRef}>
         <div className="ikr-stage" ref={stageRef}>
-          <div className="ikr-scroll" ref={scrollRef} inert={overlay || undefined}>
-            <div className="ikr-chrome" ref={chromeRef}>
-              <div className="ikr-chrome-side">
-                <button type="button" className="ikr-icon" onClick={onBack} aria-label="Back to Articles" title="Back to Articles"><Icon name="back" /></button>
-                <span className="ikr-caption" aria-hidden>{title}</span>
-              </div>
-              <div className="ikr-chrome-side">
+          {/* The controls, floating over the text's column (beside the panel, never over it). */}
+          <div className={`ikr-float${menuOpen || popover ? ' is-raised' : ''}`} inert={overlay || undefined}>
+            <div className="ikr-progress" aria-hidden><div className="ikr-progress-fill" ref={fillRef} style={{ transform: `scaleX(${reading?.progress ?? 0})` }} /></div>
+            <div className="ikr-top" ref={chromeRef}>
+              <button type="button" className="ikr-fab" onClick={onBack} aria-label="Back to Articles" title="Back to Articles"><Icon name="back" /></button>
+              <div className="ikr-capsule" role="toolbar" aria-label="Reading">
                 {!!clean?.headings.length && (
-                  <button type="button" className={`ikr-icon${popover === 'contents' ? ' is-active' : ''}`} onClick={() => setPopover(p => (p === 'contents' ? null : 'contents'))} aria-label="Contents" aria-expanded={popover === 'contents'} aria-controls="ikr-contents" title="Contents"><Icon name="contents" /></button>
+                  <button type="button" className={`ikr-tool${popover === 'contents' ? ' is-active' : ''}`} onClick={() => setPopover(p => (p === 'contents' ? null : 'contents'))} aria-label="Contents" aria-expanded={popover === 'contents'} aria-controls="ikr-contents" title="Contents"><Icon name="contents" /></button>
                 )}
-                <button type="button" className={`ikr-icon ikr-icon--text${popover === 'appearance' ? ' is-active' : ''}`} onClick={() => setPopover(p => (p === 'appearance' ? null : 'appearance'))} aria-label="Reading appearance" aria-expanded={popover === 'appearance'} aria-controls="ikr-appearance" title="Reading appearance">Aa</button>
-                <span className="ikr-divider" aria-hidden />
-                <button type="button" className={`ikr-icon ikr-panel-toggle${panelOpen ? ' is-open' : ''}`} onClick={togglePanel} aria-label={panelOpen ? 'Hide Active Reading' : 'Show Active Reading'} aria-expanded={panelOpen} aria-controls="ikr-panel" title={panelOpen ? 'Hide Active Reading' : 'Show Active Reading'}><Icon name="panel" /></button>
-                <button type="button" className={`ikr-icon${finished ? ' is-on' : ''}`} onClick={toggleFinished} aria-label="Finished" aria-pressed={finished} title={finished ? 'Finished: tap to take it back' : 'Mark as finished'}><Icon name={finished ? 'done' : 'circle'} /></button>
+                <button type="button" className={`ikr-tool ikr-panel-toggle${panelOpen ? ' is-open' : ''}`} onClick={togglePanel} aria-label={panelOpen ? 'Hide Active Reading' : 'Show Active Reading'} aria-expanded={panelOpen} aria-controls="ikr-panel" title={panelOpen ? 'Hide Active Reading' : 'Show Active Reading'}><Icon name="panel" /></button>
+                {canShare && <button type="button" className="ikr-tool" onClick={share} aria-label="Share" title="Share the original's link"><Icon name="share" /></button>}
+                <button type="button" ref={moreRef} className={`ikr-tool${menuOpen ? ' is-active' : ''}`} onClick={() => setMenuOpen(o => !o)} aria-label="More options" aria-haspopup="menu" aria-expanded={menuOpen} aria-controls="ikr-menu" title="More options"><Icon name="more" /></button>
               </div>
-              <div className="ikr-progress" aria-hidden><div className="ikr-progress-fill" ref={fillRef} style={{ transform: `scaleX(${reading?.progress ?? 0})` }} /></div>
             </div>
+            <div className="ikr-bottom" ref={bottomRef}>
+              <div className="ikr-capsule" role="toolbar" aria-label="This article">
+                <button type="button" className={`ikr-tool${finished ? ' is-on' : ''}`} onClick={toggleFinished} aria-label="Finished" aria-pressed={finished} title={finished ? 'Finished: tap to take it back' : 'Mark as finished'}><Icon name={finished ? 'done' : 'circle'} /></button>
+                <button type="button" className={`ikr-tool${article.keep ? ' is-on' : ''}`} onClick={() => void toggleKeep()} aria-label="Keep offline" aria-pressed={!!article.keep} disabled={keepBusy || view.state !== 'ready'} title={article.keep ? 'Kept offline: tap to stop' : 'Keep offline'}><Icon name="offline" /></button>
+              </div>
+            </div>
+            {menuOpen && <ReaderMenu groups={menuGroups} exports={exports} onClose={closeMenu} />}
+            {popover === 'appearance' && <Appearance prefs={prefs} onChange={setPrefs} onClose={() => { setPopover(null); moreRef.current?.focus({ preventScroll: true }); }} />}
+            {popover === 'contents' && clean && <Contents headings={clean.headings} onGo={goToHeading} onClose={() => setPopover(null)} />}
+          </div>
 
-            <article className="ikr-essay" tabIndex={-1} aria-labelledby="ikr-title" onClick={e => { viewPicture(e); notes.onArticleClick(e); }}>
+          <div className="ikr-scroll" ref={scrollRef} inert={overlay || undefined}>
+            <article className="ikr-essay" tabIndex={-1} aria-labelledby="ikr-title" onClick={e => {
+              viewPicture(e);
+              const theirs = notes.onArticleClick(e);
+              // A tap on the text, hidden: the controls come back (not on a link, a picture, a highlight, a selection).
+              if (!theirs && hidden.current && !(e.target as Element).closest('a, button, img, input, textarea, .ikr-whole') && document.getSelection()?.isCollapsed !== false) setHidden(false);
+            }}>
               <header className="ikr-head">
                 <p className="ikr-meta">
                   {article.domain && <span>{article.domain}</span>}
@@ -516,9 +636,6 @@ export function ArticleReader({ article, reading, content, onBack, onPersist, fe
             >{notes.panel}</ActiveReading>
           )}
         </div>
-
-        {popover === 'appearance' && <Appearance prefs={prefs} onChange={setPrefs} onClose={() => setPopover(null)} />}
-        {popover === 'contents' && clean && <Contents headings={clean.headings} onGo={goToHeading} onClose={() => setPopover(null)} />}
       </div>
     </div>
   );

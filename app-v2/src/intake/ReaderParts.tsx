@@ -21,6 +21,13 @@ const PATHS = {
   highlight: <path d="m3 20 4-1 12-12-3-3L4 16z M14 6l3 3M9 21h12" />,
   note: <><path d="M5 4h14v11l-5 5H5z" /><path d="M14 20v-5h5M8.5 9h7M8.5 12.5h4" /></>,
   takeaway: <path d="M7 4h10v16l-5-3.6L7 20z" />,
+  // The floating controls and the More menu (the Matter-inspired study).
+  more: <><circle cx="5.5" cy="12" r="1.4" fill="currentColor" stroke="none" /><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" /><circle cx="18.5" cy="12" r="1.4" fill="currentColor" stroke="none" /></>,
+  share: <path d="M12 15V3.5M7.8 7.5 12 3.3l4.2 4.2M7.5 10.5H6a1.5 1.5 0 0 0-1.5 1.5v7.5A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5V12a1.5 1.5 0 0 0-1.5-1.5h-1.5" />,
+  export: <path d="M12 3.5V15m-4.3-4.3L12 15l4.3-4.3M4.5 14.5v4A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5v-4" />,
+  offline: <path d="M12 4v10.5m-4.2-4.2L12 14.5l4.2-4.2M5 19.5h14" />,
+  print: <><path d="M7 9V4h10v5" /><rect x="3.5" y="9" width="17" height="8" rx="2" /><path d="M7 14h10v6H7z" /></>,
+  original: <path d="M7 17 17 7M9 7h8v8" />,
 };
 export function Icon({ name }: { name: keyof typeof PATHS }) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{PATHS[name]}</svg>;

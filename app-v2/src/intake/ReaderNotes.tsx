@@ -258,17 +258,19 @@ export function useReaderNotes(o: Options) {
     return () => { document.removeEventListener('pointerdown', onDown, true); document.removeEventListener('keydown', onKey, true); };
   }, [shown, tapped, editing, done, scrollRef]);
 
-  /** A tap on a highlight's words opens its bar (not on a link, a picture or a button, nor while selecting). */
+  /** A tap on a highlight's words opens its bar (not on a link, a picture or a button, nor while selecting).
+   *  True when the tap was a highlight's. */
   const onArticleClick = useCallback((e: MouseEvent<HTMLElement>) => {
     const t = e.target as Element;
-    if (t.closest('a, button, img, input, textarea, .ikr-whole, .ikr-head')) return;
+    if (t.closest('a, button, img, input, textarea, .ikr-whole, .ikr-head')) return false;
     const sel = document.getSelection();
-    if (sel && !sel.isCollapsed) return;
+    if (sel && !sel.isCollapsed) return false;
     const hit = hitAt(painted.current, e.clientX, e.clientY);
-    if (!hit) return;
+    if (!hit) return false;
     setSelected(null);
     setConfirming(null);
     setTapped(hit);
+    return true;
   }, []);
 
   // ── What you do ───────────────────────────────────────────────────────────
@@ -490,5 +492,7 @@ export function useReaderNotes(o: Options) {
     <div className="ikr-toast" role="status" aria-live="polite">{toast && <span key={toast.key}>{toast.text}</span>}</div>
   );
 
-  return { toolbar, dialogs, panel, live, summary, onArticleClick, editing: !!editing };
+  // `active`: words selected or a highlight's bar open (the reader's own controls step aside then); `say`: a
+  // short word in the toast.
+  return { toolbar, dialogs, panel, live, summary, onArticleClick, editing: !!editing, active: shown, say };
 }
