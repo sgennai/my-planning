@@ -17,29 +17,29 @@
   something is done.
 */
 .ikr {
-  --ikr-paper: #fffdfa;
-  --ikr-ink: #2c2d35;
-  --ikr-soft: #5c6a7c;
-  --ikr-line-c: rgba(45, 58, 96, .12);
-  --ikr-link: #0c6a83;
+  --ikr-paper-0: #fffdfa;
+  --ikr-ink-0: #2c2d35;
+  --ikr-soft-0: #5c6a7c;
+  --ikr-line-c-0: rgba(45, 58, 96, .12);
+  --ikr-link-0: #0c6a83;
   /* Opaque: with no blur (an older iPad), a see-through bar showed the text under it. */
-  --ikr-bar: var(--ikr-paper);
-  --ikr-quote-bg: color-mix(in srgb, var(--ikr-paper) 86%, #b9d4e5);
-  --ikr-quote-edge: #90b9c8;
-  --ikr-tint: rgba(133, 143, 163, .1);
-  --ikr-panel-bg: #f2f3ff;
-  --ikr-panel-edge: #dcdff0;
-  --ikr-card-bg: #fff;
-  --ikr-card-edge: #dddff7;
-  --ikr-card-ink: #4d5b6f;
-  --ikr-eyebrow: #5752b9;
+  --ikr-bar-0: var(--ikr-paper-0);
+  --ikr-quote-bg-0: color-mix(in srgb, var(--ikr-paper-0) 86%, #b9d4e5);
+  --ikr-quote-edge-0: #90b9c8;
+  --ikr-tint-0: rgba(133, 143, 163, .1);
+  --ikr-panel-bg-0: #f2f3ff;
+  --ikr-panel-edge-0: #dcdff0;
+  --ikr-card-bg-0: #fff;
+  --ikr-card-edge-0: #dddff7;
+  --ikr-card-ink-0: #4d5b6f;
+  --ikr-eyebrow-0: #5752b9;
   /* Your highlights (Phase 3): a warm gold, never Finished's sage. */
   --ikr-hl-bg: #fbecbb;
   --ikr-hl-noted: #f6df96;
   --ikr-hl-flash: #f2cd5c;
   --ikr-hl-edge: #c99a2e;
-  --ikr-warn: #8a4b12;
-  --ikr-danger: #8c2f39;
+  --ikr-warn-0: #8a4b12;
+  --ikr-danger-0: #8c2f39;
   --ikr-font: 'Literata', Georgia, serif;
   --ikr-display: 'Space Grotesk', 'Inter', sans-serif;
   --ikr-ui: 'Inter', system-ui, sans-serif;
@@ -49,11 +49,14 @@
   --ikr-band: calc(var(--ikr-top-gap) + 48px);
   --ikr-bottom-gap: max(16px, env(safe-area-inset-bottom, 0px));
   --ikr-clear: calc(var(--ikr-bottom-gap) + 48px + 16px);
-  /* Their glass: soft, see-through, a fine edge; the menu a little more opaque, its export layer more. */
-  --ikr-glass: rgba(255, 255, 255, .72);
-  --ikr-glass-edge: rgba(45, 58, 96, .11);
-  --ikr-glass-shadow: 0 8px 28px rgba(20, 28, 50, .12), 0 2px 6px rgba(20, 28, 50, .05);
-  --ikr-menu-glass: rgba(255, 255, 255, .86);
+  /* The controls' slide out of the way and back: quick to answer, settling gently. */
+  --ikr-slide: 260ms;
+  --ikr-slide-ease: cubic-bezier(.25, .8, .25, 1);
+  /* Their glass (glass.css): clear for the controls, stronger where there is text to read (the menu, its
+     export layer more, Contents, Appearance), toned per reading theme. */
+  --glass-tint: rgba(255, 255, 255, .62);
+  --glass-tint-strong: rgba(255, 255, 255, .86);
+  --glass-solid: var(--ikr-paper);
   --ikr-sub-glass: rgba(255, 255, 255, .96);
   --ikr-sep: rgba(45, 58, 96, .12);
   --ikr-menu-recede: .8;
@@ -64,62 +67,245 @@
   display: flex;
 }
 .ikr[data-theme="sepia"] {
-  --ikr-glass: rgba(251, 245, 232, .74);
-  --ikr-glass-edge: rgba(135, 124, 88, .2);
-  --ikr-menu-glass: rgba(250, 243, 229, .9);
+  --glass-tint: rgba(251, 245, 232, .64);
+  --glass-tint-strong: rgba(250, 243, 229, .9);
+  --glass-sheen: rgba(255, 252, 244, .55);
+  --glass-hairline: rgba(135, 124, 88, .22);
+  --glass-floor: rgba(90, 70, 40, .12);
   --ikr-sub-glass: rgba(252, 247, 237, .97);
   --ikr-sep: rgba(135, 124, 88, .2);
-  --ikr-paper: #f7efdf;
-  --ikr-ink: #453b2e;
-  --ikr-soft: #6b5d49;
-  --ikr-line-c: rgba(135, 124, 88, .24);
-  --ikr-link: #0a5c71;
-  --ikr-quote-bg: #f0e5cf;
-  --ikr-quote-edge: #bea78e;
-  --ikr-tint: rgba(135, 124, 88, .12);
-  --ikr-panel-bg: #eee7d9;
-  --ikr-panel-edge: #d8cdbb;
-  --ikr-card-bg: #fcf5e7;
-  --ikr-card-edge: #e0d6c3;
-  --ikr-card-ink: #54493a;
-  --ikr-eyebrow: #5a4f9e;
+  --ikr-paper-0: #f7efdf;
+  --ikr-ink-0: #453b2e;
+  --ikr-soft-0: #6b5d49;
+  --ikr-line-c-0: rgba(135, 124, 88, .24);
+  --ikr-link-0: #0a5c71;
+  --ikr-quote-bg-0: #f0e5cf;
+  --ikr-quote-edge-0: #bea78e;
+  --ikr-tint-0: rgba(135, 124, 88, .12);
+  --ikr-panel-bg-0: #eee7d9;
+  --ikr-panel-edge-0: #d8cdbb;
+  --ikr-card-bg-0: #fcf5e7;
+  --ikr-card-edge-0: #e0d6c3;
+  --ikr-card-ink-0: #54493a;
+  --ikr-eyebrow-0: #5a4f9e;
   --ikr-hl-bg: #f0da9c;
   --ikr-hl-noted: #e9cf84;
   --ikr-hl-flash: #e4c264;
   --ikr-hl-edge: #b48a36;
-  --ikr-warn: #7d4310;
+  --ikr-warn-0: #7d4310;
 }
 .ikr[data-theme="dark"] {
-  --ikr-glass: rgba(46, 48, 56, .74);
-  --ikr-glass-edge: rgba(255, 255, 255, .14);
-  --ikr-glass-shadow: 0 8px 28px rgba(0, 0, 0, .38), 0 2px 6px rgba(0, 0, 0, .2);
-  --ikr-menu-glass: rgba(44, 47, 57, .9);
+  --glass-tint: rgba(46, 48, 56, .64);
+  --glass-tint-strong: rgba(44, 47, 57, .9);
+  --glass-sheen: rgba(255, 255, 255, .09);
+  --glass-rim-hi: rgba(255, 255, 255, .22);
+  --glass-rim-side: rgba(255, 255, 255, .11);
+  --glass-rim-lo: rgba(255, 255, 255, .05);
+  --glass-floor: rgba(0, 0, 0, .32);
+  --glass-hairline: rgba(255, 255, 255, .1);
+  --glass-depth: 0 10px 30px rgba(0, 0, 0, .4), 0 2px 6px rgba(0, 0, 0, .22);
+  --glass-depth-strong: 0 22px 54px rgba(0, 0, 0, .5), 0 3px 10px rgba(0, 0, 0, .25);
   --ikr-sub-glass: rgba(58, 62, 74, .97);
   --ikr-sep: rgba(255, 255, 255, .12);
   /* Light text on dark glass reads as further back only a little lower. */
   --ikr-menu-recede: .75;
-  --ikr-paper: #111a2b;
-  --ikr-ink: #e9edf4;
-  --ikr-soft: #a3b1c5;
-  --ikr-line-c: rgba(255, 255, 255, .14);
-  --ikr-link: #7cc7dc;
-  --ikr-bar: #152039;
-  --ikr-quote-bg: #202f45;
-  --ikr-quote-edge: #6c91b2;
-  --ikr-tint: rgba(255, 255, 255, .08);
-  --ikr-panel-bg: #202638;
-  --ikr-panel-edge: #3d4662;
-  --ikr-card-bg: #27334a;
-  --ikr-card-edge: #445172;
-  --ikr-card-ink: #dbe4ef;
-  --ikr-eyebrow: #b9b4ff;
+  --ikr-paper-0: #111a2b;
+  --ikr-ink-0: #e9edf4;
+  --ikr-soft-0: #a3b1c5;
+  --ikr-line-c-0: rgba(255, 255, 255, .14);
+  --ikr-link-0: #7cc7dc;
+  --ikr-bar-0: #152039;
+  --ikr-quote-bg-0: #202f45;
+  --ikr-quote-edge-0: #6c91b2;
+  --ikr-tint-0: rgba(255, 255, 255, .08);
+  --ikr-panel-bg-0: #202638;
+  --ikr-panel-edge-0: #3d4662;
+  --ikr-card-bg-0: #27334a;
+  --ikr-card-edge-0: #445172;
+  --ikr-card-ink-0: #dbe4ef;
+  --ikr-eyebrow-0: #b9b4ff;
   --ikr-hl-bg: #4d4223;
   --ikr-hl-noted: #5c4f28;
   --ikr-hl-flash: #786530;
   --ikr-hl-edge: #b3934a;
-  --ikr-warn: #f0c27a;
-  --ikr-danger: #ffb3bb;
+  --ikr-warn-0: #f0c27a;
+  --ikr-danger-0: #ffb3bb;
 }
+/* The papers (2.1, Appearance's tiles, ReaderParts `PAPERS`): White, Sepia and Night are the three themes above;
+   Dawn and Paper share Light's rules, Dusk, Plum and Graphite Dark's, each with its own paper and inks (every text
+   4.5:1 on its surface, body text 7:1, at every brightness) and its own glass tone. */
+.ikr[data-paper="dawn"] {
+  --glass-tint: rgba(253, 243, 241, .62);
+  --glass-tint-strong: rgba(252, 242, 240, .88);
+  --glass-sheen: rgba(255, 250, 249, .55);
+  --glass-hairline: rgba(140, 80, 86, .16);
+  --glass-floor: rgba(110, 50, 60, .1);
+  --ikr-sub-glass: rgba(253, 245, 243, .96);
+  --ikr-sep: rgba(140, 80, 86, .16);
+  --ikr-paper-0: #fcf0ee;
+  --ikr-ink-0: #3d2c30;
+  --ikr-soft-0: #6b5258;
+  --ikr-line-c-0: rgba(140, 80, 86, .16);
+  --ikr-link-0: #0b6275;
+  --ikr-quote-bg-0: #f6e2de;
+  --ikr-quote-edge-0: #d0a39c;
+  --ikr-tint-0: rgba(150, 90, 95, .1);
+  --ikr-panel-bg-0: #f7e8e6;
+  --ikr-panel-edge-0: #ebd3d0;
+  --ikr-card-bg-0: #fffaf9;
+  --ikr-card-edge-0: #efd8d5;
+  --ikr-card-ink-0: #5b444a;
+  --ikr-eyebrow-0: #74466a;
+  --ikr-warn-0: #8a4512;
+}
+.ikr[data-paper="paper"] {
+  --glass-tint: rgba(244, 244, 241, .62);
+  --glass-tint-strong: rgba(243, 243, 240, .88);
+  --glass-sheen: rgba(255, 255, 255, .5);
+  --glass-hairline: rgba(50, 52, 60, .14);
+  --glass-floor: rgba(40, 40, 50, .1);
+  --ikr-sub-glass: rgba(246, 246, 243, .96);
+  --ikr-sep: rgba(50, 52, 60, .14);
+  --ikr-paper-0: #efefeb;
+  --ikr-ink-0: #2a2b2f;
+  --ikr-soft-0: #555860;
+  --ikr-line-c-0: rgba(60, 62, 70, .16);
+  --ikr-link-0: #0b6274;
+  --ikr-quote-bg-0: #e5e6e1;
+  --ikr-quote-edge-0: #a8ada4;
+  --ikr-tint-0: rgba(70, 72, 80, .1);
+  --ikr-panel-bg-0: #e6e6e1;
+  --ikr-panel-edge-0: #d4d5cf;
+  --ikr-card-bg-0: #f8f8f5;
+  --ikr-card-edge-0: #d8d9d3;
+  --ikr-card-ink-0: #464951;
+  --ikr-eyebrow-0: #4f4aa8;
+  --ikr-warn-0: #7e420e;
+}
+.ikr[data-paper="dusk"] {
+  --glass-tint: rgba(56, 49, 43, .64);
+  --glass-tint-strong: rgba(52, 45, 40, .9);
+  --glass-sheen: rgba(255, 240, 220, .08);
+  --glass-hairline: rgba(255, 235, 210, .1);
+  --ikr-sub-glass: rgba(64, 56, 49, .97);
+  --ikr-sep: rgba(255, 235, 210, .12);
+  --ikr-paper-0: #211c19;
+  --ikr-ink-0: #eee4d6;
+  --ikr-soft-0: #b9ab98;
+  --ikr-line-c-0: rgba(255, 235, 210, .14);
+  --ikr-link-0: #e8bd7e;
+  --ikr-bar-0: #26201c;
+  --ikr-quote-bg-0: #2d2621;
+  --ikr-quote-edge-0: #8e7860;
+  --ikr-tint-0: rgba(255, 235, 210, .07);
+  --ikr-panel-bg-0: #2a2420;
+  --ikr-panel-edge-0: #4a3f36;
+  --ikr-card-bg-0: #332b25;
+  --ikr-card-edge-0: #54473c;
+  --ikr-card-ink-0: #e6dacb;
+  --ikr-eyebrow-0: #e5c48f;
+  --ikr-danger-0: #ffb3a8;
+}
+.ikr[data-paper="plum"] {
+  --glass-tint: rgba(56, 42, 63, .64);
+  --glass-tint-strong: rgba(52, 39, 59, .9);
+  --glass-sheen: rgba(255, 235, 255, .09);
+  --glass-hairline: rgba(240, 210, 250, .1);
+  --ikr-sub-glass: rgba(64, 49, 72, .97);
+  --ikr-sep: rgba(240, 210, 250, .12);
+  --ikr-paper-0: #22172a;
+  --ikr-ink-0: #f1e6f3;
+  --ikr-soft-0: #bfa8c7;
+  --ikr-line-c-0: rgba(240, 210, 250, .14);
+  --ikr-link-0: #e6a8dc;
+  --ikr-bar-0: #271b30;
+  --ikr-quote-bg-0: #2e2036;
+  --ikr-quote-edge-0: #8f6aa0;
+  --ikr-tint-0: rgba(240, 210, 250, .07);
+  --ikr-panel-bg-0: #2b1f33;
+  --ikr-panel-edge-0: #4b3956;
+  --ikr-card-bg-0: #35283e;
+  --ikr-card-edge-0: #574462;
+  --ikr-card-ink-0: #eadcee;
+  --ikr-eyebrow-0: #d6b8ff;
+  --ikr-danger-0: #ffb3c4;
+}
+.ikr[data-paper="graphite"] {
+  --glass-tint: rgba(50, 51, 54, .64);
+  --glass-tint-strong: rgba(46, 47, 50, .9);
+  --glass-sheen: rgba(255, 255, 255, .08);
+  --glass-hairline: rgba(255, 255, 255, .1);
+  --ikr-sub-glass: rgba(58, 60, 64, .97);
+  --ikr-sep: rgba(255, 255, 255, .12);
+  --ikr-paper-0: #1c1d1f;
+  --ikr-ink-0: #e8e8e6;
+  --ikr-soft-0: #abadb2;
+  --ikr-line-c-0: rgba(255, 255, 255, .13);
+  --ikr-link-0: #8ccbdb;
+  --ikr-bar-0: #212224;
+  --ikr-quote-bg-0: #26282b;
+  --ikr-quote-edge-0: #7c8188;
+  --ikr-tint-0: rgba(255, 255, 255, .07);
+  --ikr-panel-bg-0: #25272a;
+  --ikr-panel-edge-0: #3e4146;
+  --ikr-card-bg-0: #2d2f33;
+  --ikr-card-edge-0: #474a50;
+  --ikr-card-ink-0: #dddee0;
+  --ikr-eyebrow-0: #c4c0ff;
+}
+
+/* The colours in use: each theme's and paper's own (the -0 tokens above), or, below 100% brightness
+   (`data-dim`, Appearance), the same scaled toward black in linear light by one factor (`--ikr-dim`, set by
+   ArticleReader): every colour alike, so each keeps its order and every text its contrast (4.5:1, body 7:1,
+   down to 50%). Only the page and the Active Reading panel dim; the floating controls, menus, sheets, the
+   selection bar, the toast and the dialogs keep full colour, so they stay legible over it. Colours only: no
+   layer over the page, nothing more to composite. Pictures dim with it (a filter on each), never changed. */
+.ikr,
+.ikr[data-dim] :is(.ikr-float, .ikr-selbar, .ikr-toast, .ikr-editor, .ikr-viewer) {
+  --ikr-paper: var(--ikr-paper-0);
+  --ikr-ink: var(--ikr-ink-0);
+  --ikr-soft: var(--ikr-soft-0);
+  --ikr-line-c: var(--ikr-line-c-0);
+  --ikr-link: var(--ikr-link-0);
+  --ikr-bar: var(--ikr-bar-0);
+  --ikr-quote-bg: var(--ikr-quote-bg-0);
+  --ikr-quote-edge: var(--ikr-quote-edge-0);
+  --ikr-tint: var(--ikr-tint-0);
+  --ikr-panel-bg: var(--ikr-panel-bg-0);
+  --ikr-panel-edge: var(--ikr-panel-edge-0);
+  --ikr-card-bg: var(--ikr-card-bg-0);
+  --ikr-card-edge: var(--ikr-card-edge-0);
+  --ikr-card-ink: var(--ikr-card-ink-0);
+  --ikr-eyebrow: var(--ikr-eyebrow-0);
+  --ikr-warn: var(--ikr-warn-0);
+  --ikr-danger: var(--ikr-danger-0);
+}
+.ikr[data-dim] .ikr-frame {
+  --ikr-paper: color-mix(in srgb-linear, var(--ikr-paper-0), #000 var(--ikr-dim));
+  --ikr-ink: color-mix(in srgb-linear, var(--ikr-ink-0), #000 var(--ikr-dim));
+  --ikr-soft: color-mix(in srgb-linear, var(--ikr-soft-0), #000 var(--ikr-dim));
+  --ikr-line-c: color-mix(in srgb-linear, var(--ikr-line-c-0), #000 var(--ikr-dim));
+  --ikr-link: color-mix(in srgb-linear, var(--ikr-link-0), #000 var(--ikr-dim));
+  --ikr-bar: color-mix(in srgb-linear, var(--ikr-bar-0), #000 var(--ikr-dim));
+  --ikr-quote-bg: color-mix(in srgb-linear, var(--ikr-quote-bg-0), #000 var(--ikr-dim));
+  --ikr-quote-edge: color-mix(in srgb-linear, var(--ikr-quote-edge-0), #000 var(--ikr-dim));
+  --ikr-tint: color-mix(in srgb-linear, var(--ikr-tint-0), #000 var(--ikr-dim));
+  --ikr-panel-bg: color-mix(in srgb-linear, var(--ikr-panel-bg-0), #000 var(--ikr-dim));
+  --ikr-panel-edge: color-mix(in srgb-linear, var(--ikr-panel-edge-0), #000 var(--ikr-dim));
+  --ikr-card-bg: color-mix(in srgb-linear, var(--ikr-card-bg-0), #000 var(--ikr-dim));
+  --ikr-card-edge: color-mix(in srgb-linear, var(--ikr-card-edge-0), #000 var(--ikr-dim));
+  --ikr-card-ink: color-mix(in srgb-linear, var(--ikr-card-ink-0), #000 var(--ikr-dim));
+  --ikr-eyebrow: color-mix(in srgb-linear, var(--ikr-eyebrow-0), #000 var(--ikr-dim));
+  --ikr-warn: color-mix(in srgb-linear, var(--ikr-warn-0), #000 var(--ikr-dim));
+  --ikr-danger: color-mix(in srgb-linear, var(--ikr-danger-0), #000 var(--ikr-dim));
+}
+.ikr[data-dim] .ikr-scroll :is(.ikr-body, .ikr-hero) img { filter: brightness(var(--ikr-dim-srgb)); }
+
+/* Justify text (2.1, Appearance): the article's paragraphs and lists, hyphenated where the browser can. */
+.ikr[data-justify] .ikr-body :is(p, li, dd, blockquote) { text-align: justify; -webkit-hyphens: auto; hyphens: auto; }
+
+/* Low-cost glass (glass.css) in Dark: the same tighter lift. */
+:root[data-glass="lite"] .ikr[data-theme="dark"] { --glass-depth: 0 6px 16px rgba(0, 0, 0, .42); --glass-depth-strong: 0 12px 30px rgba(0, 0, 0, .5); }
 .ikr[data-font="sans"] { --ikr-font: 'Inter', system-ui, sans-serif; }
 
 .ikr-frame {
@@ -163,8 +349,10 @@
 /* ── The controls: floating, out of the way as you read ─────────────────── */
 /* The text's column holds them (beside the panel, never over it): Back at the top left, a glass toolbar at
    the top right, Finished and Keep offline at the foot on the right, and the reading line's progress along
-   the top edge. Scrolling down sends the top ones up off the screen and the foot's down (data-immersed on
-   .ikr, set without a render); scrolling up brings both back. Transform and opacity only. */
+   the top edge. Scrolling down slides the top ones up past the top edge and the foot's down past the bottom
+   edge, shadows and safe areas included (data-immersed on .ikr, set without a render, with inert and
+   aria-hidden on each group); scrolling up slides both back. Transform only, nothing switched on or off at the
+   end, so a reversal at any point simply turns the slide round. */
 .ikr-scroll, .ikr-float { grid-area: 1 / 1; }
 .ikr-float { position: relative; z-index: 12; min-width: 0; pointer-events: none; }
 .ikr-float.is-raised { z-index: 33; }
@@ -172,7 +360,7 @@
   position: absolute;
   display: flex;
   align-items: flex-start;
-  transition: transform 200ms cubic-bezier(.22, .8, .25, 1), opacity 180ms ease, visibility 0s;
+  transition: transform var(--ikr-slide) var(--ikr-slide-ease);
 }
 .ikr-top {
   top: 0;
@@ -185,17 +373,12 @@
   padding: var(--ikr-top-gap) max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px));
 }
 .ikr-bottom { right: max(16px, env(safe-area-inset-right, 0px)); bottom: var(--ikr-bottom-gap); }
-/* Back at once (focusable as they slide in); hidden only once they have gone. */
-.ikr[data-immersed] .ikr-top { transform: translateY(calc(-1 * var(--ikr-band) - 20px)); opacity: 0; visibility: hidden; transition-delay: 0s, 0s, 200ms; }
-.ikr[data-immersed] .ikr-bottom { transform: translateY(calc(48px + var(--ikr-bottom-gap) + 20px)); opacity: 0; visibility: hidden; transition-delay: 0s, 0s, 200ms; }
+/* Past the edges by their shadows' reach (28px blur, 8px down). */
+.ikr[data-immersed] .ikr-top { transform: translateY(calc(-1 * var(--ikr-band) - 44px)); }
+.ikr[data-immersed] .ikr-bottom { transform: translateY(calc(48px + var(--ikr-bottom-gap) + 30px)); }
 .ikr-fab, .ikr-capsule {
   pointer-events: auto;
   box-sizing: border-box;
-  border: 1px solid var(--ikr-glass-edge);
-  background: var(--ikr-glass);
-  -webkit-backdrop-filter: blur(16px) saturate(1.3);
-  backdrop-filter: blur(16px) saturate(1.3);
-  box-shadow: var(--ikr-glass-shadow);
   color: var(--ikr-ink);
 }
 .ikr-fab {
@@ -231,6 +414,16 @@
 .ikr[data-theme="dark"] .ikr-panel-toggle.is-open { color: #c4c0ff; }
 .ikr[data-theme="dark"] .ikr-tool.is-on { background: #23413a; color: #bfe3d2; }
 .ikr-tool:disabled { opacity: .45; }
+/* Liked (2.1): Matter's bookmark, a line when off, filled in the controls' ink when on, with a small press as it
+   changes (after your tap only). */
+.ikr-like svg path { fill: transparent; transition: fill 160ms ease; }
+.ikr-like.is-liked svg path { fill: currentColor; }
+.ikr-like.is-pop svg { animation: ikr-like-pop 300ms cubic-bezier(.3, 1.5, .5, 1); }
+@keyframes ikr-like-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(.8); }
+  100% { transform: scale(1); }
+}
 @media (hover: hover) {
   .ikr-fab:hover, .ikr-tool:not(:disabled):not(.is-on):hover { background-color: var(--ikr-tint); }
 }
@@ -278,12 +471,7 @@
   display: flex;
   flex-direction: column;
   pointer-events: auto;
-  border: 1px solid var(--ikr-glass-edge);
   border-radius: 26px;
-  background: var(--ikr-menu-glass);
-  -webkit-backdrop-filter: blur(18px) saturate(1.25);
-  backdrop-filter: blur(18px) saturate(1.25);
-  box-shadow: 0 20px 50px rgba(14, 21, 36, .22), 0 3px 10px rgba(14, 21, 36, .08);
   color: var(--ikr-ink);
   font-family: var(--ikr-ui);
   transform-origin: top right;
@@ -330,20 +518,19 @@
 .ikr-menu-sub {
   position: absolute;
   z-index: 2;
-  left: -1px;
-  right: -1px;
-  bottom: -1px;
+  left: 0;
+  right: 0;
+  bottom: 0;
   box-sizing: border-box;
   padding: 7px;
-  border: 1px solid var(--ikr-glass-edge);
   border-radius: 26px;
-  background: var(--ikr-sub-glass);
-  -webkit-backdrop-filter: blur(18px) saturate(1.25);
-  backdrop-filter: blur(18px) saturate(1.25);
-  box-shadow: 0 -8px 26px rgba(14, 21, 36, .12), 0 14px 36px rgba(14, 21, 36, .18);
+  /* Its own, stronger tint, and a shadow that lifts it off the menu behind. */
+  --glass-tint-strong: var(--ikr-sub-glass);
+  --glass-depth-strong: 0 -8px 26px rgba(14, 21, 36, .12), 0 14px 36px rgba(14, 21, 36, .18);
   transform-origin: bottom center;
   animation: ikr-sub-in 160ms cubic-bezier(.2, .8, .2, 1) both;
 }
+.ikr-menu-subcatch { position: absolute; z-index: 1; inset: 0; border-radius: inherit; }
 .ikr-menu-subhead { font-weight: 650; }
 .ikr-menu-sub .ikr-menu-group { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--ikr-sep); }
 @keyframes ikr-menu-in { from { opacity: 0; transform: scale(.97) translateY(-5px); } to { opacity: 1; transform: none; } }
@@ -548,27 +735,215 @@
   overflow: auto;
   padding: 19px;
   box-sizing: border-box;
-  border: 1px solid #d4dfea;
   border-radius: 16px;
-  background: #fff;
-  color: #2c2d35;
-  box-shadow: 0 18px 50px rgba(39, 53, 83, .2);
+  color: var(--ikr-ink);
   font-family: var(--ikr-ui);
 }
-/* Appearance: a floating sheet at the foot, rounded, its handle on top (Matter's), with the reader's own settings. */
+/* A tap outside a layer closes it (and does nothing more); under the layer, over the whole reader. */
+.ikr-pop-catch { position: fixed; z-index: 1; inset: 0; pointer-events: auto; }
+/* A long list scrolls by itself, never the article behind it. */
+.ikr-pop { overscroll-behavior: contain; }
+
+/* Appearance: a glass sheet at the foot, after Matter's (Appearance.jpeg): a handle, no title, no X; it rises
+   from the bottom edge and goes back down past it. Grouped controls in soft wells, the chosen one lifted. */
 .ikr-appearance {
+  --ikr-ap-fill: rgba(118, 118, 128, .12);
+  --ikr-ap-on: #fff;
+  --ikr-ap-on-shadow: 0 3px 8px rgba(0, 0, 0, .1), 0 1px 1px rgba(0, 0, 0, .05);
+  --ikr-ap-ink: #1c1c1e;
+  --ikr-ap-soft: #5c5c63;
+  --ikr-ap-sep: rgba(60, 60, 67, .16);
+  --ikr-ap-fill-strong: rgba(118, 118, 128, .2);
+  --ikr-ap-track-on: #6e6e76;
+  --ikr-ap-pick: #2f6fe4;
+  --ikr-ap-ring-gap: rgba(255, 255, 255, .9);
+  --ikr-ap-switch-on: #3d8f66;
   top: auto;
-  bottom: var(--ikr-bottom-gap);
-  right: max(12px, env(safe-area-inset-right, 0px));
-  width: min(400px, calc(100% - 24px));
-  padding-top: 26px;
-  border-radius: 26px;
-  box-shadow: 0 22px 60px rgba(20, 28, 50, .26), 0 3px 10px rgba(20, 28, 50, .08);
-  animation: ikr-sheet-in 200ms cubic-bezier(.2, .8, .2, 1) both;
+  bottom: max(10px, env(safe-area-inset-bottom, 0px));
+  left: 0;
+  right: 0;
+  width: min(430px, calc(100% - 20px));
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 16px 16px;
+  border-radius: 34px;
+  color: var(--ikr-ap-ink);
+  transition: transform 340ms cubic-bezier(.22, .86, .24, 1);
 }
-.ikr-appearance::before { content: ""; position: absolute; top: 9px; left: 50%; width: 38px; height: 4px; margin-left: -19px; border-radius: 2px; background: #c6ccd6; }
+/* Where the screen is short (a phone on its side), the sheet scrolls; its groups keep their size. */
+.ikr-appearance > * { flex: none; }
+.ikr-appearance.is-entering,
+.ikr-appearance.is-leaving { transform: translateY(calc(100% + max(10px, env(safe-area-inset-bottom, 0px)) + 30px)); }
+.ikr-appearance.is-leaving { transition-duration: 300ms; transition-timing-function: cubic-bezier(.4, .1, .6, 1); }
+.ikr[data-theme="sepia"] .ikr-appearance { --ikr-ap-fill: rgba(120, 96, 52, .12); --ikr-ap-fill-strong: rgba(120, 96, 52, .2); --ikr-ap-on: #fffaf0; --ikr-ap-ink: #3b3227; --ikr-ap-soft: #6b5d49; --ikr-ap-sep: rgba(120, 96, 52, .2); --ikr-ap-track-on: #7a6a52; --ikr-ap-ring-gap: rgba(255, 250, 240, .9); }
+.ikr[data-theme="dark"] .ikr-appearance { --ikr-ap-fill: rgba(255, 255, 255, .08); --ikr-ap-fill-strong: rgba(255, 255, 255, .16); --ikr-ap-on: rgba(255, 255, 255, .2); --ikr-ap-on-shadow: 0 2px 6px rgba(0, 0, 0, .3); --ikr-ap-ink: #f2f4f8; --ikr-ap-soft: #a9b3c4; --ikr-ap-sep: rgba(255, 255, 255, .12); --ikr-ap-track-on: #c9ced8; --ikr-ap-pick: #6aa2ff; --ikr-ap-ring-gap: rgba(30, 32, 40, .9); --ikr-ap-switch-on: #4fae7f; }
+/* The handle: the only part that drags, a full-width strip so a thumb finds it. */
+.ikr-sheet-grab { display: grid; place-items: center; height: 24px; margin: 0 -16px -4px; touch-action: none; cursor: grab; }
+.ikr-sheet-handle { width: 38px; height: 5px; border-radius: 3px; background: var(--ikr-ap-sep); }
+.ikr-ap-size,
+.ikr-ap-seg { display: flex; align-items: center; min-height: 54px; border-radius: 27px; background: var(--ikr-ap-fill); }
+.ikr-ap-size button {
+  flex: none;
+  width: 72px;
+  height: 54px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-family: var(--ikr-font);
+  touch-action: manipulation;
+}
+.ikr-ap-size button:first-child span { font-size: 17px; }
+.ikr-ap-size button:last-child span { font-size: 27px; }
+.ikr-ap-size output {
+  flex: 1;
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  border-inline: 1px solid var(--ikr-ap-sep);
+  margin-block: 14px;
+  font: 650 calc(16 * var(--tpx)) / 1 var(--ikr-ui);
+  font-variant-numeric: tabular-nums;
+}
+.ikr-ap-seg { gap: 2px; padding: 4px; }
+.ikr-ap-seg button {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 23px;
+  background: transparent;
+  color: var(--ikr-ap-soft);
+  font: 500 calc(16 * var(--tpx)) / 1 var(--ikr-ui);
+  touch-action: manipulation;
+  transition: background-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
+}
+.ikr-ap-seg svg { width: 21px; height: 21px; flex: none; }
+.ikr-ap-seg button[aria-checked="true"] { background: var(--ikr-ap-on); box-shadow: var(--ikr-ap-on-shadow); color: var(--ikr-ap-ink); font-weight: 650; }
+.ikr-ap-list { border-radius: 22px; background: var(--ikr-ap-fill); overflow: hidden; }
+.ikr-ap-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 54px;
+  box-sizing: border-box;
+  padding: 0 10px 0 18px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: 450 calc(16.5 * var(--tpx)) / 1.2 var(--ikr-ui);
+  text-align: left;
+}
+.ikr-ap-row + .ikr-ap-row,
+.ikr-ap-list [role="radiogroup"] .ikr-ap-row { box-shadow: inset 0 1px 0 var(--ikr-ap-sep); }
+.ikr-ap-row.is-link, .ikr-ap-back { padding-right: 18px; touch-action: manipulation; }
+.ikr-ap-value { color: var(--ikr-ap-soft); font-size: calc(16.5 * var(--tpx)); }
+.ikr-ap-back { justify-content: flex-start; gap: 4px; font-weight: 650; }
+.ikr-ap-check { color: var(--ikr-link); font-weight: 700; }
+.ikr-ap-steps { display: flex; align-items: center; height: 38px; border-radius: 19px; background: var(--ikr-ap-fill); }
+.ikr-ap-steps button {
+  width: 52px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: 400 24px/1 var(--ikr-ui);
+  touch-action: manipulation;
+}
+.ikr-ap-steps button + button { box-shadow: inset 1px 0 0 var(--ikr-ap-sep); border-radius: 0; }
+.ikr-ap-size button:disabled, .ikr-ap-steps button:disabled { opacity: .35; }
+/* The papers: four tiles of the side shown (Matter's), each its own paper and ink, the chosen one ringed. */
+.ikr-ap-papers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 8px; border-radius: 24px; background: var(--ikr-ap-fill); }
+.ikr-ap-papers button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  height: 70px;
+  padding: 0 4px;
+  border: 1px solid var(--paper-edge);
+  border-radius: 16px;
+  background: var(--paper-bg);
+  color: var(--paper-ink);
+  font: 500 calc(13 * var(--tpx)) / 1.15 var(--ikr-ui);
+  touch-action: manipulation;
+  transition: box-shadow 180ms ease;
+}
+.ikr-ap-aa { font: 500 calc(22 * var(--tpx)) / 1 var(--ikr-font); }
+.ikr-ap-papers button[aria-checked="true"] { box-shadow: 0 0 0 2.5px var(--ikr-ap-ring-gap), 0 0 0 5px var(--ikr-ap-pick); }
+/* Brightness: the reader's own (its colours), between a small sun and a large one. */
+.ikr-ap-bright { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 6px; color: var(--ikr-ap-soft); }
+.ikr-ap-bright svg { flex: none; }
+.ikr-ap-bright .is-low { width: 19px; height: 19px; }
+.ikr-ap-bright .is-high { width: 25px; height: 25px; }
+.ikr-ap-bright input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+  touch-action: pan-x;
+}
+.ikr-ap-bright input::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--ikr-ap-track-on) var(--v), var(--ikr-ap-fill-strong) var(--v));
+}
+.ikr-ap-bright input::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--ikr-ap-track-on) var(--v), var(--ikr-ap-fill-strong) var(--v)); }
+.ikr-ap-bright input::-webkit-slider-thumb {
+  width: 38px;
+  height: 26px;
+  margin-top: -10px;
+  border: 0;
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .18), 0 0 0 .5px rgba(0, 0, 0, .08);
+  -webkit-appearance: none;
+  appearance: none;
+}
+.ikr-ap-bright input::-moz-range-thumb { width: 38px; height: 26px; border: 0; border-radius: 13px; background: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .18), 0 0 0 .5px rgba(0, 0, 0, .08); }
+/* Justify text: a switch, as iOS draws one. */
+.ikr-ap-switch {
+  position: relative;
+  flex: none;
+  width: 58px;
+  height: 34px;
+  margin-right: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 17px;
+  background: var(--ikr-ap-fill-strong);
+  touch-action: manipulation;
+  transition: background-color 200ms ease;
+}
+.ikr-ap-switch::after { content: ''; position: absolute; inset: -5px -4px; }
+.ikr-ap-switch span {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .18), 0 0 0 .5px rgba(0, 0, 0, .06);
+  transition: transform 220ms cubic-bezier(.3, 1.2, .5, 1);
+}
+.ikr-ap-switch[aria-checked="true"] { background: var(--ikr-ap-switch-on); }
+.ikr-ap-switch[aria-checked="true"] span { transform: translateX(24px); }
 .ikr-contents { right: max(14px, env(safe-area-inset-right, 0px)); width: 290px; border-radius: 22px; animation: ikr-menu-in 160ms cubic-bezier(.2, .8, .2, 1) both; transform-origin: top right; }
-@keyframes ikr-sheet-in { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
 .ikr-pop-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .ikr-pop-head h2 { margin: 0; font: 700 calc(15 * var(--tpx)) / 1.3 'Space Grotesk', 'Inter', sans-serif; }
 .ikr-close {
@@ -585,24 +960,6 @@
 }
 .ikr-close::after { content: ''; position: absolute; inset: -6px; }
 .ikr-close svg { width: 16px; height: 16px; }
-.ikr-set-label { margin: 16px 0 9px; font: 650 calc(12 * var(--tpx)) / 1.3 var(--ikr-ui); color: #4f5f75; }
-.ikr-segs { display: flex; gap: 6px; }
-.ikr-seg {
-  flex: 1;
-  min-height: 44px;
-  padding: 0 11px;
-  border: 1px solid #dee4ee;
-  border-radius: 9px;
-  background: #f1f4fa;
-  color: #4f5d71;
-  font: 700 calc(12 * var(--tpx)) / 1.2 var(--ikr-ui);
-}
-.ikr-seg[aria-pressed="true"] { background: #e7e8ff; border-color: #aeb0f0; color: #3d35a8; }
-.ikr-range { display: block; }
-.ikr-range-label { display: flex; justify-content: space-between; margin: 16px 0 4px; font: 650 calc(12 * var(--tpx)) / 1.3 var(--ikr-ui); color: #4f5f75; }
-.ikr-range-label output { font-variant-numeric: tabular-nums; }
-.ikr-range input { width: 100%; height: 44px; margin: 0; accent-color: #5149d6; }
-.ikr-pop-note { margin: 12px 0 0; font: 400 calc(11 * var(--tpx)) / 1.5 var(--ikr-ui); color: #5f6b7d; }
 .ikr-toc { list-style: none; margin: 0; padding: 0; }
 .ikr-toc button {
   display: block;
@@ -620,19 +977,9 @@
 .ikr-toc span { padding-right: 9px; font-size: calc(10 * var(--tpx)); font-weight: 750; letter-spacing: .1em; color: #0c6a83; }
 @media (hover: hover) { .ikr-toc button:hover { background: #e0eafa; color: #2b486d; } }
 
-/* The sheets in the reading theme: Sepia and Dark. */
-.ikr[data-theme="sepia"] .ikr-pop { background: #fbf5e8; border-color: #e0d6c3; color: #453b2e; }
-.ikr[data-theme="sepia"] :is(.ikr-set-label, .ikr-range-label, .ikr-pop-note) { color: #6b5d49; }
-.ikr[data-theme="sepia"] .ikr-seg { background: #f3ead8; border-color: #e0d6c3; color: #5c4f3c; }
-.ikr[data-theme="sepia"] .ikr-seg[aria-pressed="true"] { background: #ece6ff; border-color: #b4aee8; color: #3d35a8; }
+/* The sheets' text in the reading theme: Sepia and Dark (their glass is glass.css's, toned per theme above). */
 .ikr[data-theme="sepia"] .ikr-toc button { color: #4f4436; }
-.ikr[data-theme="dark"] .ikr-pop { background: #1c2436; border-color: #364057; color: #e9edf4; box-shadow: 0 22px 60px rgba(0, 0, 0, .5); }
-.ikr[data-theme="dark"] .ikr-appearance::before { background: #4a5570; }
-.ikr[data-theme="dark"] :is(.ikr-set-label, .ikr-range-label, .ikr-pop-note) { color: #a3b1c5; }
 .ikr[data-theme="dark"] .ikr-pop .ikr-close { color: #a3b1c5; }
-.ikr[data-theme="dark"] .ikr-seg { background: #252f45; border-color: #3a4560; color: #c9d3e3; }
-.ikr[data-theme="dark"] .ikr-seg[aria-pressed="true"] { background: #33366e; border-color: #8a88e8; color: #ecebff; }
-.ikr[data-theme="dark"] .ikr-range input { accent-color: #a29dff; }
 .ikr[data-theme="dark"] .ikr-toc button { color: #d5ddeb; }
 .ikr[data-theme="dark"] .ikr-toc .is-sub button { color: #b9c4d6; }
 .ikr[data-theme="dark"] .ikr-toc span { color: #7cc7dc; }
@@ -962,20 +1309,16 @@
   .ikr-stage, .ikr-switch-track, .ikr-switch-track span { transition: none; }
   .ikr-toast span { animation: none; }
   .ikr-top, .ikr-bottom, .ikr-tool, .ikr-menu-main, .ikr-menu-chev { transition: none; }
-  .ikr-menu, .ikr-menu-sub, .ikr-appearance, .ikr-contents { animation: none; }
+  .ikr-menu, .ikr-menu-sub, .ikr-contents { animation: none; }
+  .ikr-appearance, .ikr-ap-papers button, .ikr-ap-switch, .ikr-ap-switch span { transition: none; }
   .ikr-fab:active, .ikr-tool:active { transform: none; }
-}
-@media (prefers-reduced-transparency: reduce) {
-  .ikr-fab, .ikr-capsule, .ikr-menu, .ikr-menu-sub { background: var(--ikr-paper); -webkit-backdrop-filter: none; backdrop-filter: none; }
-}
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .ikr-fab, .ikr-capsule, .ikr-menu, .ikr-menu-sub { background: var(--ikr-paper); }
+  .ikr-like.is-pop svg { animation: none; }
 }
 
 /* ── Print or save as PDF: the article alone, all of it ──────────────────── */
 @media print {
   @page { margin: 16mm 15mm; }
-  .shell-nav, .shell-mini, .shell-more-menu, .ik-nav, .ikr-float, .ikr-panel, .ikr-backdrop, .ikr-toast,
+  .shell-dock, .shell-nav, .shell-mini, .shell-more-menu, .ik-nav, .ikr-float, .ikr-panel, .ikr-backdrop, .ikr-toast,
   .ikr-selbar, .ikr-foot, .ikr-whole, .ikr-notice, dialog { display: none !important; }
   html, body, #root, .shell, .shell-main, .ik, .ikr, .ikr-frame, .ikr-stage, .ikr-scroll {
     display: block !important;

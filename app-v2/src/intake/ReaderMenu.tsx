@@ -3,8 +3,10 @@
 // same menu: a panel as wide as it, over its lower part, while the menu behind recedes. Only actions the reader
 // really has; nothing shown that does nothing.
 //
-// A tap outside closes it all; Escape closes the top layer first (the export panel, then the menu); the arrows
-// move through the layer on top; focus goes in on opening and back to ⋯ (or to Export options) on closing.
+// A tap outside closes it all; a tap on the menu showing behind the export panel closes only the panel (and runs
+// nothing of the menu's), the menu usable again at once; Escape closes the top layer first (the export panel, then
+// the menu); the arrows move through the layer on top; focus goes in on opening and back to ⋯ (or to Export
+// options) on closing.
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Icon } from './ReaderParts';
 
@@ -82,7 +84,7 @@ export function ReaderMenu({ groups, exports, onClose }: Props) {
       {/* A tap anywhere else in the reader closes the menu, and does nothing more. */}
       <div className="ikr-menu-catch" onClick={() => onClose(false)} aria-hidden />
       <div
-        className={`ikr-menu${sub ? ' has-sub' : ''}`}
+        className={`ikr-menu glass glass--strong${sub ? ' has-sub' : ''}`}
         id="ikr-menu"
         role="menu"
         aria-label="Reader options"
@@ -107,8 +109,10 @@ export function ReaderMenu({ groups, exports, onClose }: Props) {
             </div>
           )}
         </div>
+        {/* Over the menu behind the export panel: a tap there closes the panel, nothing else. */}
+        {sub && <div className="ikr-menu-subcatch" onClick={closeSub} aria-hidden />}
         {sub && (
-          <div className="ikr-menu-sub" id="ikr-menu-export" role="menu" aria-label="Export options" ref={subBox}>
+          <div className="ikr-menu-sub glass glass--strong" id="ikr-menu-export" role="menu" aria-label="Export options" ref={subBox}>
             <button type="button" role="menuitem" className="ikr-menu-item ikr-menu-subhead" aria-expanded="true" onClick={closeSub}>
               <Icon name="export" /><span>Export options</span><span className="ikr-menu-chev is-down" aria-hidden>›</span>
             </button>

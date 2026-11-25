@@ -344,9 +344,11 @@ export function App() {
         pendingSync.current = null;
         runBackgroundSync(true);
       }, 2000);
-
+      return true;
     } catch (e) {
       setError(`Save failed: ${e.message}`);
+      // Said to whoever asked (a reader's Finished, say), so it confirms only what was saved.
+      return false;
     } finally {
       setSaving(false);
     }

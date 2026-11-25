@@ -7,9 +7,9 @@
 // screen; its small search control comes here, to the search field.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useDock, useDockMode, type DockMode } from '../ui/dock';
-import { clampedTop, scrollDirection } from '../ui/scroll-direction';
+import { appScrolled, watchScroll } from '../ui/scroll-direction';
 import {
-  FILTERS, SORTS, authorOf, descriptionOf, imageOf, matchesFilter, matchesQuery, minutesOf, sortArticles, statusOf, titleOf,
+  FILTERS, SORTS, authorOf, descriptionOf, imageOf, likedOf, matchesFilter, matchesQuery, minutesOf, sortArticles, statusOf, titleOf,
   type Article, type Filter, type Reading, type Sort,
 } from './articles';
 import type { LibraryStatus } from './useArticles';
@@ -34,10 +34,6 @@ function rememberPrefs(p: Prefs) {
 }
 // Kept while the app runs: leaving Intake and coming back finds the search and the place.
 const session: { query: string; place: Anchor | null } = { query: '', place: null };
-
-/** A scroll this soon after a touch, the wheel, a scroll key or the scrollbar is yours (momentum included). */
-const YOURS_MS = 3000;
-const SCROLL_KEYS = new Set([' ', 'PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'Home', 'End']);
 
 const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
 const DAY_YEAR = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -146,7 +142,7 @@ export function ArticlesLibrary({ articles, status, reading, onRetry, onOpen }: 
         </div>
         <div className="ik-filters" role="group" aria-label="Show">
           {FILTERS.filter(f => f.id !== 'removed' || counts.removed > 0).map(f => (
-            <button key={f.id} type="button" className={f.id === 'archived' || f.id === 'liked' ? 'is-instapaper' : undefined} aria-pressed={prefs.filter === f.id} onClick={() => set({ filter: f.id })}>
+            <button key={f.id} type="button" className={f.id === 'archived' ? 'is-instapaper' : undefined} aria-pressed={prefs.filter === f.id} onClick={() => set({ filter: f.id })}>
               {f.label}<span className="ik-count"><span className="ik-vh">, </span>{counts[f.id]}</span>
             </button>
           ))}
@@ -182,47 +178,9 @@ function useTuckingDock(scroller: RefObject<HTMLDivElement | null>, search: RefO
   useEffect(() => {
     const el = scroller.current;
     if (!el || window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
-    const direction = scrollDirection({ hideAfter: 10 });
-    let inputAt = 0, pressing = false, dragged = false, frame = 0;
-    const yours = () => { inputAt = Date.now(); };
-    // A touch is yours once it moves (a tap on a filter scrolls nothing), and its momentum after it; a press with
-    // a mouse only on the scroller itself (its scrollbar).
-    const onDown = () => { pressing = true; dragged = false; };
-    const onMove = () => { dragged = true; yours(); };
-    const onUp = () => { pressing = false; if (dragged) yours(); dragged = false; };
-    const onPress = (e: PointerEvent) => { if (e.target === el) yours(); };
-    const onKey = (e: KeyboardEvent) => {
-      if (SCROLL_KEYS.has(e.key) && !(e.target as Element | null)?.closest?.('button, a, input, select, textarea')) yours();
-    };
-    const onScroll = () => {
-      if (frame) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        const t = clampedTop(el);
-        if (!(pressing && dragged) && Date.now() - inputAt > YOURS_MS) { direction.rebase(t); if (t <= 8) retract(false); return; }
-        const d = direction.step(t);
-        if (d) retract(d === 'hide');
-      });
-    };
-    el.addEventListener('scroll', onScroll, { passive: true });
-    el.addEventListener('wheel', yours, { passive: true });
-    el.addEventListener('touchstart', onDown, { passive: true });
-    el.addEventListener('touchmove', onMove, { passive: true });
-    el.addEventListener('touchend', onUp, { passive: true });
-    el.addEventListener('touchcancel', onUp, { passive: true });
-    el.addEventListener('pointerdown', onPress, { passive: true });
-    el.addEventListener('keydown', onKey);
-    return () => {
-      cancelAnimationFrame(frame);
-      el.removeEventListener('scroll', onScroll);
-      el.removeEventListener('wheel', yours);
-      el.removeEventListener('touchstart', onDown);
-      el.removeEventListener('touchmove', onMove);
-      el.removeEventListener('touchend', onUp);
-      el.removeEventListener('touchcancel', onUp);
-      el.removeEventListener('pointerdown', onPress);
-      el.removeEventListener('keydown', onKey);
-    };
+    // Down tucks it away, up or the top brings it back, at once in either direction, momentum or not.
+    const watch = watchScroll(el, { hideAfter: 10, onDirection: d => retract(d === 'hide') });
+    return () => watch.stop();
   }, [scroller, retract]);
 }
 
@@ -245,7 +203,7 @@ function holdAnchor(el: HTMLElement, anchor: Anchor) {
     const item = el.querySelector<HTMLElement>(`[data-id="${anchor.id}"]`);
     if (!item) return;
     const delta = item.getBoundingClientRect().top - el.getBoundingClientRect().top - anchor.offset;
-    if (Math.abs(delta) >= 1) el.scrollTop += delta;
+    if (Math.abs(delta) >= 1) { el.scrollTop += delta; appScrolled(el); }
   };
   // In the next frame: scrolling from inside the observer lays out again at once, which it reports as a loop.
   const sizes = new ResizeObserver(() => requestAnimationFrame(place));
@@ -314,7 +272,7 @@ function Meta({ a, reading, source = true }: { a: Article; reading: ReadonlyMap<
       {min && <b>{min} min read</b>}
       <span className={`ik-state is-${s}`}>{s === 'finished' ? 'Finished' : s === 'progress' ? `In progress · ${Math.round((r?.progress ?? 0) * 100)}%` : 'Unread'}</span>
       {a.archived && <span className="ik-flag">Archived in Instapaper</span>}
-      {a.liked && <span className="ik-flag">Liked in Instapaper</span>}
+      {likedOf(a, reading) && <span className="ik-flag">Liked</span>}
       {a.removedAt && <span className="ik-flag is-alert">Removed from Instapaper</span>}
       {a.content === 'unavailable' && <span className="ik-flag">Original only</span>}
       {a.keep && <span className="ik-flag">Kept offline</span>}

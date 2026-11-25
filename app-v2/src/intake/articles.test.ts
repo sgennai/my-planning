@@ -1,9 +1,10 @@
 // The library's logic: merging a sync, what a parse adds, your reading, and finding and ordering.
 import { describe, it, expect } from 'vitest';
 import {
-  mergeSync, withParse, readingIndex, statusOf, matchesFilter, matchesQuery, sortArticles, toFetch, domainOf, minutesOf,
+  mergeSync, withParse, readingIndex, statusOf, matchesFilter, matchesQuery, likedOf, FILTERS, sortArticles, toFetch, domainOf, minutesOf,
   imageOf, descriptionOf, deckOf, authorOf, titleOf, looksLikeDebris, type Article, type SyncedBookmark,
 } from './articles';
+import { withBookmark } from './reading';
 
 const bm = (id: number, extra: Partial<SyncedBookmark> = {}): SyncedBookmark => ({
   id, url: `https://www.example.com/a/${id}`, title: `Title ${id}`, description: 'Opening words', image: null, author: null,
@@ -89,6 +90,34 @@ describe('your reading', () => {
     const gone = art(1, { removedAt: 5 });
     for (const f of ['all', 'unread', 'progress', 'finished', 'archived', 'liked'] as const) expect(matchesFilter(gone, f, reading)).toBe(false);
     expect(matchesFilter(gone, 'removed', reading)).toBe(true);
+  });
+});
+
+describe('Liked (2.1): yours in ROUTINE, else Instapaper\'s', () => {
+  const liked = (list: Article[], log: unknown[]) => { const r = readingIndex(log); return list.filter(a => matchesFilter(a, 'liked', r)).map(a => a.id); };
+
+  it('is Instapaper\'s like until you choose; then your choice, true or false', () => {
+    const list = [art(1, { liked: true }), art(2), art(3, { liked: true }), art(4)];
+    expect(liked(list, [])).toEqual([1, 3]);
+    const log = [...withBookmark([], 2, true), ...withBookmark([], 3, false)];
+    expect(liked(list, log)).toEqual([1, 2]);
+    expect(likedOf(list[2], readingIndex(log))).toBe(false);
+  });
+
+  it('a sync from Instapaper still liking it does not bring back one you took out', () => {
+    const log = withBookmark([], 5, false);
+    const before = new Map([[5, art(5, { liked: false })]]);
+    const [after] = mergeSync(before, [bm(5, { liked: true, title: 'Refreshed' })], [], 9000);
+    expect(after.liked).toBe(true);
+    expect(likedOf(after, readingIndex(log))).toBe(false);
+    expect(liked([after], log)).toEqual([]);
+  });
+
+  it('counts what the filter shows, removed articles left out, and comes with your reading filters', () => {
+    const list = [art(1, { liked: true }), art(2, { liked: true, removedAt: 5 }), art(3)];
+    const r = readingIndex(withBookmark([], 3, true));
+    expect(list.filter(a => matchesFilter(a, 'liked', r)).length).toBe(2);
+    expect(FILTERS.map(f => f.id)).toEqual(['all', 'unread', 'progress', 'finished', 'liked', 'archived', 'removed']);
   });
 });
 

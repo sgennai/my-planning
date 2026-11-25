@@ -2,7 +2,7 @@
 // Your place, your progress and Finished: kept apart, written only when worth it, and combined across
 // devices. The place is found again by its words when the numbering of the blocks shifts.
 import { describe, it, expect } from 'vitest';
-import { withPosition, withFinished, mergeReading, readingOf, type ReadingRecord } from './reading';
+import { withPosition, withFinished, withBookmark, mergeReading, readingOf, likeId, BOOKMARK_TYPE, type ReadingRecord } from './reading';
 import { placeAt, blockOf, goTo, progressOf, keyOf, type Place } from './place';
 import { readingIndex, statusOf } from './articles';
 import { mergeLogRecord } from '../storage/merge';
@@ -25,6 +25,25 @@ describe('reading records', () => {
   it('opening at the top writes nothing', () => {
     const log: unknown[] = [];
     expect(withPosition(log, 7, 0, null)).toBe(log);
+  });
+
+  it('Liked is its own record, false kept rather than removed, and leaves reading and Finished alone (2.1)', () => {
+    let log = withFinished([], 7, true, at('2026-11-24T09:00:00Z'));
+    log = withPosition(log, 7, 0.5, P(12));
+    log = withBookmark(log, 7, true, at('2026-11-24T09:01:00Z'));
+    expect(log.find(r => (r as { id: string }).id === likeId(7))).toEqual({ id: 'ab:7', type: BOOKMARK_TYPE, refId: '7', at: '2026-11-24T09:01:00.000Z', value: { bookmarked: true } });
+    let index = readingIndex(log);
+    expect(index.get(7)).toEqual({ progress: 0.5, finished: true, place: P(12), bookmarked: true });
+    log = withBookmark(log, 7, false, at('2026-11-24T09:02:00Z'));
+    expect(log.filter(r => (r as { id: string }).id === 'ab:7')).toHaveLength(1);
+    index = readingIndex(log);
+    expect(index.get(7)).toEqual({ progress: 0.5, finished: true, place: P(12), bookmarked: false });
+    // Only a record says what you chose: none, nothing chosen.
+    expect(readingIndex(withPosition([], 8, 0.3, P(2))).get(8)!.bookmarked).toBeUndefined();
+    // A malformed or removed record says nothing either.
+    expect(readingIndex([{ id: 'ab:9', type: BOOKMARK_TYPE, value: { bookmarked: 'yes' } }, { id: 'ab:10', type: BOOKMARK_TYPE, value: { bookmarked: true }, _deleted: true }]).size).toBe(0);
+    // Two devices: the later write stands (no merge of its own).
+    expect(mergeLogRecord(withBookmark([], 7, true)[0], withBookmark([], 7, false)[0])).toBeNull();
   });
 
   it('Finished is its own record, by your tap only; reading leaves it alone', () => {

@@ -83,12 +83,25 @@ colour; everything else is neutral.
   approved exception: the dock's small glass (below). `prefers-reduced-motion` kills it.
 - **Shell: the Quiet Dock** (approved prototype `quiet-dock-hybride.html`, Airy material),
   `ui/AppShell.tsx` + `ui/nav.ts` + `styles/shell.css`. A small floating dock of white glass
-  (68% over `blur(18px) saturate(1.2)`), always there, with two exceptions a screen asks for
-  (`ui/dock.ts`, `useDockMode`; the Matter-inspired study, 22 Nov): in Intake › Articles' library, on a
-  touch screen, scrolling down tucks it into two small round controls (the section, which brings it back,
-  and Search, which goes to the search field; `.shell-mini`) and a slight scroll up or the top brings it
-  back (`ui/scroll-direction.ts`; only your own scrolling counts); in the reader it is not rendered at all
-  (`.shell--bare`). Every other section keeps the fixed dock. Portrait:
+  (68% over `blur(18px) saturate(1.8)`, the shared material of Navigation 2.1, `styles/glass.css`),
+  always there, with two exceptions a screen asks for (`ui/dock.ts`, `useDockMode`; the Matter-inspired
+  study, 22 Nov): in Intake › Articles' library, on a touch screen, scrolling down turns it into two small
+  round controls (the section, which brings it back, and Search, which goes to the search field;
+  `.shell-mini`) and a slight scroll up or the top turns them back; in the reader it is not rendered at all
+  (`.shell--bare`). Every other section keeps the fixed dock.
+  **Navigation 2.1 (23–25 Nov; deployed 25 Nov with Phase C):** the dock's glass is drawn along an outline, not as a box
+  (`.shell-dock`: `.shell-dock-glass` tint + blur clipped to it, an SVG shadow under it and an SVG lit rim
+  over it, from the same path). In the library the tuck is a morph (`ui/dock-morph.ts`): `dockOutline(shape,
+  p)` pinches the pill at its waist, parts it at p .55 and draws each half into a circle centred on the
+  dock's first and last controls (so the circles never travel outwards); a spring (`morphDriver`) moves p,
+  so a reversal mid-way turns round from where it is; `--p` on `.shell-dock` fades the middle icons and
+  brings in the two round controls, which sit on the circles. Down the left in landscape, the same,
+  vertical. Reduce Motion: no morph in between. `ui/glass.ts`: low-cost glass (`data-glass="lite"`: a 10px
+  blur instead of 18, one tighter lift shadow, the dock's tint veiled 22% firmer so its icons keep 3:1 over
+  less blur; the tint, the lit rim on every edge, the sheen and the relief kept, all static paint: Phase C, after the user asked that the iPad 7th gen keep the glass's character) from
+  a first guess (≤4 cores on touch) or the morph's frames: three slow runs of the last five (p75 over 24ms),
+  never one; a hint from the frames lasts 21 days, then the device is judged again. `?glass=auto` forgets the
+  hint, `?glass=full` / `?glass=lite` start from that quality (for a device check; no setting). The current section's button grows to hold its name whole ("Intelligence") in portrait. Portrait:
   horizontal, centred 22px above the foot (or the home indicator), the current section's
   name under its icon, the others icons only. Landscape: vertical, centred down the left,
   12px from the edge, icons only, a short indigo mark on the current one, the name beside
@@ -764,8 +777,9 @@ reader) and Phase 3 (Active Reading: highlights, notes, Save to Takeaways) are b
 - **Content vs your data:** the library (metadata) and the bodies are per device, in IndexedDB
   `my-planning-intake` (`cache.ts`: `articles`, `bodies`, `meta`; still version 1), the reader's pictures,
   their sizes and its font in `my-planning-intake-images` (version 2), both deleted on sign-out (`ui/sign-out.ts`). Only your own data syncs:
-  reading `ar:<bookmark id>` (`intake-reading`) and Finished `ac:<id>` (`intake-read-mark`) in
-  `progressLog` (Phase 2); highlights and notes in `content` (`ih:` / `in:`, Phase 3, below).
+  reading `ar:<bookmark id>` (`intake-reading`), Finished `ac:<id>` (`intake-read-mark`) and Liked `ab:<id>`
+  (`intake-bookmark`, Navigation 2.1 Phase C) in `progressLog` (Phase 2); highlights and notes in `content`
+  (`ih:` / `in:`, Phase 3, below).
 - **Sync** (`sync.ts`, pure, with `useArticles.ts` driving it): `since` from the last complete sync
   less a minute (1 the first time), pages of 500, offset advanced past bookmarks and deleted ids; a
   sync cut short resumes from its saved offset. `mergeSync` (`articles.ts`) keeps what the device
@@ -786,8 +800,10 @@ reader) and Phase 3 (Active Reading: highlights, notes, Save to Takeaways) are b
   Articles only, Sync; the header (counts,
   last sync), search (title, source, author, description, tags; every word, case and accents ignored),
   sort (recently saved, oldest, recently added to ROUTINE, shortest read), filters (your reading:
-  All · Unread · In progress · Finished; Instapaper's, apart: Archived · Liked; Removed only when
-  some are), a status line, then List (thumbnail or the source's initial, title, two lines, author,
+  All · Unread · In progress · Finished · Liked; Instapaper's, apart: Archived; Removed only when
+  some are; Liked is `likedOf`: your ROUTINE bookmark record, else Instapaper's like, so its count, the
+  filter and the row's "Liked" flag follow what you chose, and a refresh still liking one you took out never
+  brings it back), a status line, then List (thumbnail or the source's initial, title, two lines, author,
   source · saved · minutes · status · flags) or Bento (three columns, the first article two columns by
   two rows; two columns ≤930px). View, filter and sort are kept on the device
   (`my-planning-intake-library`), the search and the place for the session. Switching views and
@@ -808,18 +824,41 @@ reader) and Phase 3 (Active Reading: highlights, notes, Save to Takeaways) are b
   navigation in the reader at all (`useDockMode({ kind: 'none' })`, ui/dock.ts; `.shell--bare`), nor
   Intake's places above it; floating glass controls over the text's column (never over the panel beside
   it): Back at the top left, a capsule at the top right (Contents when the article has h2/h3, Active
-  Reading, Share where there is a share sheet, More ⋯), Finished and Keep offline at the foot on the right,
-  the progress as a 2px line along the top. Scrolling down sends them off the screen (`data-immersed` on
-  `.ikr`, `inert` + `aria-hidden` on both groups, no render); a slight scroll up (3px, `ui/scroll-direction.ts`),
-  the top, a tap on the text or Tab brings them back. Only your own scrolling counts: every position the
-  reader puts the page at (`hold`, `steady`, a jump) is marked (`markQuiet`, for one frame) and only rebases
-  the detector. They stay put while a menu or sheet is open and step aside while words are selected. More
+  Reading, Share where there is a share sheet, Bookmark, More ⋯), Finished and Keep offline at the foot on the right,
+  the progress as a 2px line along the top. Scrolling down slides them past the edges, shadows and safe areas
+  included (260ms, transform only, no visibility switch, so a reversal mid-slide just turns round;
+  `data-immersed` on `.ikr`, `inert` + `aria-hidden` on both groups, no render); a slight scroll up (3px),
+  the top, a tap on the text or Tab brings them back. **Who scrolled (Navigation 2.1, `watchScroll` in
+  `ui/scroll-direction.ts`, the library's dock too):** every scroll is yours unless the app said it moved
+  the page (`markQuiet` → `appScrolled`: a place, a jump, a picture; the library's `holdAnchor`) or the page
+  was just resized. iOS sends no touch events for a touch that catches a coasting page (WebKit bug 174300),
+  so the old rule (a touch, wheel or key in the last 3 s) missed every flick that caught the one before and
+  left the controls stuck after a fast reversal. A touch that does arrive leads (its finger direction counts
+  from its first points, ahead of late momentum). Reading-place saving keeps its own rule (`mine`). They stay
+  put while a menu or sheet is open and step aside while words are selected. More
   (`ReaderMenu.tsx`): Appearance, Open original · Active Reading, Keep offline, Finished · Export options,
   a second layer of the same menu (as wide, over its lower part, the menu behind receding gently: opacity
   `--ikr-menu-recede`, .8, .75 in Dark): Share link and Print or save as PDF (a print layout of the article
   alone, `@media print`). Print is not offered in an iPhone/iPad Home Screen app (`navigator.standalone` and
-  touch), where `window.print()` does nothing; a Safari tab and a desktop keep it. Appearance is a floating sheet at
-  the foot. The reading line stays where the old bar's foot was: `.ikr-top` is the band (`--ikr-band`).
+  touch), where `window.print()` does nothing; a Safari tab and a desktop keep it. **Layers (2.1):** the
+  controls, More, Export, Contents and Appearance are the shared glass (`.glass`, `.glass--strong`); each
+  closes on a tap outside (`.ikr-menu-catch`, `.ikr-pop-catch`); with Export open, a tap on the menu behind
+  closes only Export (`.ikr-menu-subcatch`); Contents scrolls by itself (`overscroll-behavior: contain`).
+  Appearance is a glass bottom sheet after Matter's: a handle (the only part that drags: a pull of 80px or a
+  flick lets it go), no title, no X (a visually hidden Close for VoiceOver and keyboards); it rises from the
+  bottom edge and slides back down past it (tap outside, Escape via `closerRef`). **The complete Appearance
+  (Phase C, after Appearance.jpeg):** A / pt / A (the size in points as Apple counts them, one to a CSS pixel:
+  the text's size on the screen, the device's Text Size included; the stored size unchanged), Auto · Light ·
+  Dark, four paper tiles of the side shown (light: White, Sepia, Dawn, Paper; dark: Night, Dusk, Plum,
+  Graphite; each side keeps its own), brightness 50–100% between two suns, then Font (Literata, Inter), Line
+  spacing −/+, Text width −/+, Justify text (a switch). The sheet scrolls where the screen is short (a phone on
+  its side). Finished, taking it back, Liked and Keep offline are always said in the toast, once the save
+  succeeded (`Persist` returns false on failure: "Couldn't save that"); a mark that couldn't be saved is put
+  back as it was (`mark` in ArticleReader), so the screen shows what is kept. **Liked (Phase C):** the
+  capsule's bookmark (Matter's: a line, filled in the controls' ink when on, a small press after a tap), between
+  Share and More; `ab:<bookmark id>`, `{ bookmarked }`, false kept as a record (never removed), last-write-wins
+  between devices like Finished; shown as `reading.bookmarked ?? article.liked`. Never written to Instapaper.
+  Independent of Finished, reading, Keep offline and notes. The reading line stays where the old bar's foot was: `.ikr-top` is the band (`--ikr-band`).
   The article ends clear of the foot's controls (`--ikr-clear`). Before: a sticky opaque bar
   (back, Contents when the article has h2/h3, Aa, Active Reading, Finished) with the 3px reading line at
   its foot. The article (source • author • date, title, a deck, minutes, Original ↗, the lead picture,
@@ -829,10 +868,27 @@ reader) and Phase 3 (Active Reading: highlights, notes, Save to Takeaways) are b
   description adds to the article: Instapaper's is the page's first 400 characters (menu words and all,
   "Sommaire …"), which the article shows in full below, so a description with a 60-character stretch
   found in the article's start (`CleanArticle.start`) gives none; otherwise its first whole sentences up
-  to 260 characters, never a fragment. Appearance (device only, `reader-prefs.ts`): Light / Sepia /
-  Dark, Serif / Sans, size 15–25, spacing 1.4–2.05, measure 520–870. Light until a theme is chosen in
-  Aa, whatever the app's theme (2.1): `themeChosen` marks a chosen one; a Dark that Phase 2 saved (it
-  followed the app's theme, R5) can't be told from a chosen one and reads as Light, a saved Sepia stays.
+  to 260 characters, never a fragment. Appearance (device only, `reader-prefs.ts`): `mode` (auto, light,
+  dark; Auto follows `prefers-color-scheme`, live), `paper` (`{ light, dark }`), `brightness` 50–100,
+  `justify`, Serif / Sans, size 15–25, spacing 1.4–2.05, measure 520–870. The older settings keep their key
+  and exact shape (`my-planning-intake-reader`: theme, themeChosen, font, size, line, measure, panel), the
+  new ones sit beside them (`my-planning-intake-reader-look`, with the theme written alongside): `theme` is
+  still written as the nearest of the three (Sepia, else Light; Dark), so a rollback reads its own settings
+  exactly; if the two keys disagree, an older version changed the theme and it wins (brightness,
+  justification and the other side's paper kept). On the page: `data-theme` is the family of rules
+  (light / sepia / dark), `data-paper` the paper (Dawn, Paper override Light's tokens; Dusk, Plum, Graphite
+  Dark's). Brightness (`data-dim`, `--ikr-dim`): every colour of the page and the panel (the `-0` tokens)
+  scaled toward black in linear light by one factor, 1 → 0.58 at 50% (`color-mix(in srgb-linear …)`): every
+  text keeps 4.5:1, body 7:1 (Sepia's the closest, 7.3:1); the controls, menus, sheets, selection bar, toast
+  and dialogs keep full colour; highlights keep theirs; pictures dim by a filter on each. No layer over the
+  page. Justify: paragraphs and lists `text-align: justify`, hyphenated where the browser can: the page is
+  `lang="en"` and the reader doesn't know an article's language, so a French article hyphenates by English
+  rules (accepted; hyphenation by the article's language is a possible later enhancement). Light until a
+  theme is chosen in Aa, whatever the app's theme (2.1): `themeChosen` marks a chosen one; a Dark that Phase 2
+  saved (it followed the app's theme, R5) can't be told from a chosen one and reads as Light, a saved Sepia
+  stays. The reader starts knowing whether the panel fits beside the text (`narrow` from the window, then the
+  frame): it used to draw the panel in an iPad's portrait and fold it away over .2s, and a Return to passage
+  made meanwhile drifted off the screen (found by Phase C's checks; every earlier build did it too).
   Active Reading (`ActiveReading`): beside the text from 850px of reader (208px, 240px from 1100px; a
   container query), else a sheet over it with a backdrop, focus inside, the text `inert`, Escape closes;
   it holds the article's status, read %, minutes, Keep offline and the original, then your reading notes
@@ -867,9 +923,10 @@ reader) and Phase 3 (Active Reading: highlights, notes, Save to Takeaways) are b
   tap on a button (the panel, Finished) is not. Only then is anything written: `ar:<bookmark id>` (`intake-reading`,
   `{ progress: furthest, place }`) 1.2 s after scrolling rests, on leaving the article, on the app being
   hidden; opening and putting the place back write nothing. Finished is `ac:<bookmark id>`
-  (`intake-read-mark`, `{ finished }`), by your tap only (the bar's button or the footer's). Two devices:
-  `mergeReading` (storage/merge.ts) keeps the furthest progress and the later write's place; the mark is
-  last-write-wins.
+  (`intake-read-mark`, `{ finished }`), by your tap only (the bar's button or the footer's). Liked is
+  `ab:<bookmark id>` (above). Two devices: `mergeReading` (storage/merge.ts) keeps the furthest progress and
+  the later write's place; the marks are last-write-wins. A version that doesn't know a record type keeps it:
+  every writer of `progressLog` replaces records by id only (checked with the deployed build, Phase C).
 - **Pictures** (`images.ts`, `reader-images.ts`, D4): loaded as they come within 1,500px (never all at
   once), through `/api/intake/image`, which is **not a general fetcher**: it fetches only an address the
   server signed itself (an HMAC, 128 bits, under a key derived from `INSTAPAPER_ACCESS_TOKEN`): each
@@ -1070,6 +1127,14 @@ reader) and Phase 3 (Active Reading: highlights, notes, Save to Takeaways) are b
   `route()`; scroll a library row into view with the page's own `scrollIntoView` (Playwright's misses rows
   skipped by `content-visibility`); a route that refuses the network must spare `blob:` addresses; and
   `setOffline` in WebKit refuses even a page's own `blob:` pictures, which Safari offline doesn't.
+- **Navigation 2.1, accepted limitations (25 Nov, deployed with them):** brightness changes the reader's
+  colours, not the screen's backlight; a ROUTINE bookmark outranks Instapaper's like and is never written to
+  Instapaper; French justification may hyphenate imperfectly (see Justify above); a version older than Phase C
+  shows the saved theme but has no live Auto; the A10 iPad's real GPU cost is only known on the device (the
+  low-cost glass and its frame-based fallback are the safeguard); the Routine settings gaps stay as recorded
+  (DS-01 in `../SUPPORTING FILES/routine-future-improvements.md`). Phase C's browser checks
+  (`c21-checks` 55, `like-sync` 12, `paper-contrast`, recordings) are kept in
+  `../SUPPORTING FILES/navigation-harnesses/navigation-2-1-phase-c/`.
 
 ## Plan calendar integration
 
@@ -1159,7 +1224,9 @@ overwritten and re-running it cannot duplicate. **Migrations are non-destructive
 
 ## Workflow
 
-- Typecheck: `npx tsc -b`. Tests: `npx vitest run` (720 tests). Dev: `npm run dev`.
+- Typecheck: `npx tsc -b`. Tests: `npx vitest run` (852 tests; 8 more in `scripts/` are skipped there:
+  Intelligence archive checks run by hand on exports of the real Drive folders, see each file's header).
+  Dev: `npm run dev`.
   Build: `npm run build`.
 - Two suites must stay green: the **cost-guard** in `src/storage/sync.test.ts`, and
   `src/routine/routine.test.ts` — recurrence on the brief's reference days, both Europe/Paris
@@ -1167,6 +1234,15 @@ overwritten and re-running it cannot duplicate. **Migrations are non-destructive
 - `npm run lint` is **red at baseline** (~319 errors in the older screens). New files are
   expected to lint clean on their own; lint them individually rather than reading the total.
 - `persist(nextData)` for all state writes.
+
+### Tests never touch the user's data
+
+Approved as the standard on 25 Nov 2026, after a production smoke test moved a real reading place.
+Anything that can write (reading places, progress, Finished, Liked, highlights, notes, Takeaways,
+websites, Routine and Plan records, the Instapaper library) is tested only in throwaway browser storage
+with sync off (a build whose sync address is dead, `127.0.0.1:9`) or pointed at a fresh local D1, on
+made-up fixtures (Intake: the fixture library, ids 990001–990012). Opening, scrolling or closing a real
+article saves its place: on production, read-only checks only, and no test record is ever added there.
 
 ### Testing responsive layouts
 

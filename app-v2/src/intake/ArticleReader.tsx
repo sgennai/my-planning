@@ -6,9 +6,9 @@
 // Its controls (the Matter-inspired study, articles-matter-navigation.html): no global navigation here at all
 // (ui/dock.ts); Back at the top left, a small glass toolbar at the top right (contents, Active Reading, share,
 // More), Finished and Keep offline at the foot on the right. Scrolling down sends them off the screen (up and
-// down); scrolling up, even a little, the top of the article, a tap on the text or Tab brings them back. Only
-// your own scrolling counts: a place put back, a jump, a picture arriving or a new size never does. They step
-// aside while words are selected. The reading line stays where the bar's foot was (`line()`).
+// down); scrolling up, even a little, the top of the article, a tap on the text or Tab brings them back, at
+// once in either direction, momentum or not (ui/scroll-direction.ts). Only your own scrolling counts: a place
+// put back, a jump, a picture arriving or a new size never does. They step aside while words are selected. The reading line stays where the bar's foot was (`line()`).
 //
 // Your place: a block of text and how far through it (place.ts), noted as you scroll and put back
 // whenever the text reflows without you scrolling (a new size, width or font, the panel, a rotation), and
@@ -30,20 +30,21 @@ import { authorOf, deckOf, descriptionOf, imageOf, minutesOf, statusOf, titleOf,
 import { loadBody, type Body } from './cache';
 import { cleanArticle } from './sanitize';
 import { blockOf, goTo, placeAt, progressOf, type Place } from './place';
-import { withFinished, withPosition } from './reading';
+import { likeId, readMarkId, withBookmark, withFinished, withPosition } from './reading';
 import { imageAddress, isInline, keepImages, releaseImages } from './images';
 import { pictureOf, useArticleImages, type PictureHooks } from './reader-images';
-import { recallPrefs, rememberPrefs, withPrefs, type ReaderPrefs } from './reader-prefs';
+import { lookOf, recallPrefs, rememberPrefs, systemDark, withPrefs, type PrefsPatch, type ReaderPrefs } from './reader-prefs';
 import { loadReaderFont } from './reader-font';
 import { Appearance, Contents, ActiveReading, Icon, HeroImage, PictureViewer, type Viewing } from './ReaderParts';
 import { useReaderNotes, type ContentChange, type JumpTarget } from './ReaderNotes';
 import { ReaderMenu } from './ReaderMenu';
 import type { FetchOutcome } from './sync';
 import { useDockMode, type DockMode } from '../ui/dock';
-import { clampedTop, scrollDirection } from '../ui/scroll-direction';
+import { appScrolled, watchScroll } from '../ui/scroll-direction';
 
 type Log = { progressLog?: unknown[]; content?: unknown[] } & Record<string, unknown>;
-export type Persist = (mutator: (current: Log) => Log) => void;
+/** Saves the app's data; true once it is on this device, false if saving failed (main-app's `persist`). */
+export type Persist = (mutator: (current: Log) => Log) => void | Promise<boolean | void>;
 
 interface Props {
   article: Article;
@@ -72,11 +73,37 @@ const SCROLL_KEYS = new Set([' ', 'PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 
 /** The first draw waits this long at most for Literata, so the text isn't laid out twice. */
 const FONT_WAIT_MS = 1200;
 const REST_MS = 1200;
+/** The bookmark's press (intake-reader.css, `ikr-like-pop`), and a little more. */
+const LIKE_POP_MS = 340;
 /** Beside the text from this width of the reader; over it below. The reader is the whole workspace since 2.1
  *  (no card): an iPad in portrait (up to 834px) keeps the sheet, as before. */
 const PANEL_BESIDE = 850;
 
 const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
+/**
+ * The reader's brightness (2.1): its colours scaled toward black in linear light, all by the same factor, from
+ * 1 at 100% to 0.58 at 50%. Scaling every colour alike keeps their order, and at 0.58 every text keeps 4.5:1
+ * (body text 7:1: Sepia's is the closest) on its paper (intake-reader.css, `[data-dim]`). Colours only: no layer
+ * over the page.
+ */
+const DIM_AT_LOWEST = 0.58;
+const dimOf = (brightness: number) => {
+  const f = DIM_AT_LOWEST + (1 - DIM_AT_LOWEST) * (Math.min(100, Math.max(50, brightness)) - 50) / 50;
+  return { mix: `${Math.round((1 - f) * 1000) / 10}%`, srgb: Math.round(f ** (1 / 2.2) * 1000) / 1000 };
+};
+
+/** The device's appearance, followed while it changes (for Auto). */
+function useSystemDark() {
+  const [dark, setDark] = useState(systemDark);
+  useEffect(() => {
+    const q = window.matchMedia?.('(prefers-color-scheme: dark)');
+    if (!q) return;
+    const on = () => setDark(q.matches);
+    q.addEventListener('change', on);
+    return () => q.removeEventListener('change', on);
+  }, []);
+  return dark;
+}
 /** No global navigation in the reader. */
 const NO_DOCK: DockMode = { kind: 'none' };
 const DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -86,9 +113,16 @@ const titleLength = (t: string) => (t.length > 150 ? 'longest' : t.length > 110 
 export function ArticleReader({ article, reading, content, onBack, onPersist, fetchNow, update, signBody, jump = null, onJumped }: Props) {
   const [view, setView] = useState<View>(article.content === 'unavailable' ? { state: 'failed', why: 'unavailable' } : { state: 'loading' });
   const [prefs, setPrefsState] = useState<ReaderPrefs>(recallPrefs);
+  const dark = useSystemDark();
+  const look = lookOf(prefs, dark);
   const [popover, setPopover] = useState<'appearance' | 'contents' | null>(null);
+  /** Appearance's own close (it slides down first), for Escape. */
+  const sheetCloser = useRef<(() => void) | null>(null);
   const [viewing, setViewing] = useState<Viewing | null>(null);
-  const [narrow, setNarrow] = useState(false);
+  // The reader is the whole width (no dock in it), so the window says at once whether the panel fits beside the
+  // text; the frame's own size confirms it. Starting "wide" drew the panel beside the text in an iPad's portrait,
+  // then folded it away over .2s, and a passage gone to meanwhile (Return to passage) drifted off the screen.
+  const [narrow, setNarrow] = useState(() => window.innerWidth < PANEL_BESIDE);
   const [retrying, setRetrying] = useState(false);
   const [keepNote, setKeepNote] = useState<string | null>(null);
   const [keepBusy, setKeepBusy] = useState(false);
@@ -170,15 +204,9 @@ export function ArticleReader({ article, reading, content, onBack, onPersist, fe
   const hidden = useRef(false);
   /** A menu, a sheet, the note editor, words selected: the controls stay as they are while it lasts. */
   const held = useRef(false);
-  /** Where the reader itself just put the scroll position: the scroll that follows is not yours. */
-  const quietTop = useRef<number | null>(null);
-  /** The reader moved (or kept) the scroll position itself. Good for the scroll that follows, if any: a write
-   *  that changed nothing brings none, so the mark goes after a frame, never to be taken for a later move. */
-  const markQuiet = (sc: HTMLElement) => {
-    const at = sc.scrollTop;
-    quietTop.current = at;
-    requestAnimationFrame(() => { if (quietTop.current === at) quietTop.current = null; });
-  };
+  /** The reader moved (or kept) the scroll position itself: the scroll that follows is not yours, and the
+   *  controls count your next move from here (ui/scroll-direction.ts). */
+  const markQuiet = (sc: HTMLElement) => appScrolled(sc);
   const setHidden = useCallback((h: boolean) => {
     if (hidden.current === h) return;
     hidden.current = h;
@@ -282,7 +310,10 @@ export function ArticleReader({ article, reading, content, onBack, onPersist, fe
     const onKey = (e: KeyboardEvent) => {
       if (SCROLL_KEYS.has(e.key) && !(e.target as Element | null)?.closest?.('button, a, input, select, textarea, [contenteditable]')) onInput();
     };
-    const direction = scrollDirection();
+    // The controls: your move down sends them away, up or the top brings them back, at once in either direction.
+    // A position the reader put the page at (a place, a jump, a picture, a reflow) only moves where the next move
+    // counts from (markQuiet).
+    const watch = watchScroll(sc, { onDirection: d => setHidden(d === 'hide'), held: () => held.current });
     const onScroll = () => {
       if (restoring.current && (ownTop.current === null || Math.abs(sc.scrollTop - ownTop.current) > 2)) restoring.current = null;
       const mine = pressing.current || Date.now() - inputAt.current < YOURS_MS;
@@ -292,15 +323,6 @@ export function ArticleReader({ article, reading, content, onBack, onPersist, fe
         window.clearTimeout(rest.current);
         rest.current = window.setTimeout(save, REST_MS);
       }
-      // The controls: your move down hides them, up or the top shows them. A position the reader put the
-      // page at (a place, a jump, a picture, a reflow) only moves where the next move counts from.
-      // The top of the article always shows them: there they sit above the text.
-      const t = clampedTop(sc);
-      if (quietTop.current !== null && Math.abs(sc.scrollTop - quietTop.current) < 1) { quietTop.current = null; direction.rebase(t); }
-      else if (t <= 8) { direction.rebase(t); setHidden(false); }
-      else if (held.current) direction.rebase(t);
-      else if (mine) { const d = direction.step(t); if (d) setHidden(d === 'hide'); }
-      else direction.rebase(t);
       if (!frame) frame = requestAnimationFrame(() => { frame = 0; measure(); });
     };
     // Whatever reflows the text while you aren't scrolling puts your place back.
@@ -324,6 +346,7 @@ export function ArticleReader({ article, reading, content, onBack, onPersist, fe
     window.addEventListener('pagehide', save);
     return () => {
       cancelAnimationFrame(frame);
+      watch.stop();
       sizes.disconnect();
       sc.removeEventListener('scroll', onScroll);
       sc.removeEventListener('wheel', onInput);
@@ -346,7 +369,7 @@ export function ArticleReader({ article, reading, content, onBack, onPersist, fe
     measure();
     if (scrollRef.current) scrollRef.current.querySelector<HTMLElement>('.ikr-essay')?.focus({ preventScroll: true });
   }, [clean, hold, measure]);
-  useLayoutEffect(() => { hold(); measure(); }, [prefs.size, prefs.line, prefs.measure, prefs.font, hold, measure]);
+  useLayoutEffect(() => { hold(); measure(); }, [prefs.size, prefs.line, prefs.measure, prefs.font, prefs.justify, hold, measure]);
 
   useArticleImages(bodyRef, scrollRef, `${id}:${clean ? 'drawn' : ''}`, keptBy, hooks);
 
@@ -385,7 +408,7 @@ export function ArticleReader({ article, reading, content, onBack, onPersist, fe
     return () => sizes.disconnect();
   }, []);
   const panelOpen = prefs.panel ?? !narrow;
-  const setPrefs = (patch: Partial<ReaderPrefs>) => setPrefsState(p => { const next = withPrefs(p, patch); rememberPrefs(next); return next; });
+  const setPrefs = (patch: PrefsPatch) => setPrefsState(p => { const next = withPrefs(p, patch, dark); rememberPrefs(next); return next; });
   // Over the text, the panel opens only when asked, and is closed by a tap outside it.
   const overlay = narrow && panelOpen;
   const togglePanel = () => setPrefs({ panel: !panelOpen });
@@ -408,6 +431,7 @@ export function ArticleReader({ article, reading, content, onBack, onPersist, fe
       // The picture full size and the note editor close themselves.
       if (e.key !== 'Escape' || viewing || notes.editing) return;
       if (menuOpen) { closeMenu(true); return; }
+      if (popover === 'appearance' && sheetCloser.current) { sheetCloser.current(); return; }
       if (popover) { setPopover(null); moreRef.current?.focus({ preventScroll: true }); return; }
       if (overlay) setPrefs({ panel: false });
     };
@@ -429,21 +453,53 @@ export function ArticleReader({ article, reading, content, onBack, onPersist, fe
     return () => document.removeEventListener('keydown', onKey, true);
   }, [setHidden]);
 
-  // ── Finished, Keep offline ──────────────────────────────────────────────
-  const toggleFinished = () => onPersist(d => ({ ...d, progressLog: withFinished(d.progressLog, id, !finished), lastModified: new Date().toISOString() }));
+  // ── Finished, Liked, Keep offline ───────────────────────────────────────
+  // Said once it is saved, and only then. A mark that couldn't be saved is put back as it was (its record, or
+  // none), so the screen shows what is kept and Try again does what it says.
+  const mark = async (recordId: string, change: (log: unknown[] | undefined) => unknown[]) => {
+    let before: unknown;
+    const saved = await onPersist(d => {
+      before = (d.progressLog ?? []).find(r => (r as { id?: string } | null)?.id === recordId);
+      return { ...d, progressLog: change(d.progressLog), lastModified: new Date().toISOString() };
+    });
+    if (saved !== false) return true;
+    void onPersist(d => ({ ...d, progressLog: [...(d.progressLog ?? []).filter(r => (r as { id?: string } | null)?.id !== recordId), ...(before ? [before] : [])] }));
+    return false;
+  };
+  const bookmarked = reading?.bookmarked ?? article.liked;
+  /** The bookmark's small press, after your tap only (never on opening an article already liked). */
+  const [likePop, setLikePop] = useState(false);
+  const popped = useRef(0);
+  useEffect(() => () => window.clearTimeout(popped.current), []);
+  const toggleBookmark = async () => {
+    const next = !bookmarked;
+    setLikePop(true);
+    window.clearTimeout(popped.current);
+    popped.current = window.setTimeout(() => setLikePop(false), LIKE_POP_MS);
+    const saved = await mark(likeId(id), log => withBookmark(log, id, next));
+    notes.say(!saved ? "Couldn't save that. Try again." : next ? 'Added to Liked' : 'Removed from Liked');
+  };
+  const toggleFinished = async () => {
+    const next = !finished;
+    const saved = await mark(readMarkId(id), log => withFinished(log, id, next));
+    notes.say(!saved ? "Couldn't save that. Try again." : next ? 'Marked as finished' : 'Marked as unfinished');
+  };
   const toggleKeep = async () => {
     if (keepBusy) return;
-    const tell = (text: string) => { setKeepNote(text); if (!panelOpen) notes.say(text, 3200); };
+    // The same word in the toast as for every other action, panel open or not.
+    const tell = (text: string) => { setKeepNote(text); notes.say(text, 3200); };
     if (article.keep) {
+      try {
+        await releaseImages(id);
+        await update({ ...article, keep: false });
+      } catch { tell("Couldn't change that. Try again."); return; }
       keptBy.current = undefined;
-      await releaseImages(id);
-      await update({ ...article, keep: false });
       tell('No longer kept offline. Its text stays on this device while it is unread.');
       return;
     }
     setKeepBusy(true);
     keptBy.current = id;
-    await update({ ...article, keep: true });
+    try { await update({ ...article, keep: true }); } catch { keptBy.current = undefined; setKeepBusy(false); tell("Couldn't keep it offline. Try again."); return; }
     const urls = [...new Set([...(hero && !heroInBody ? [hero] : []), ...(clean?.images ?? [])])].filter(u => !isInline(u));
     if (!urls.length) tell('Kept offline.');
     else {
@@ -490,10 +546,12 @@ export function ArticleReader({ article, reading, content, onBack, onPersist, fe
     h.focus({ preventScroll: true });
   };
 
+  const dim = prefs.brightness < 100 ? dimOf(prefs.brightness) : null;
   const style = {
     '--ikr-size-n': prefs.size,
     '--ikr-line': prefs.line,
     '--ikr-measure': `${prefs.measure}px`,
+    ...(dim ? { '--ikr-dim': dim.mix, '--ikr-dim-srgb': dim.srgb } : {}),
   } as CSSProperties;
   const author = authorOf(article);
   const published = article.lead?.publishedAt ?? article.publishedAt;
@@ -531,31 +589,32 @@ export function ArticleReader({ article, reading, content, onBack, onPersist, fe
   ];
 
   return (
-    <div className="ikr" data-theme={prefs.theme} data-font={prefs.font} style={style} ref={rootRef}>
+    <div className="ikr" data-theme={look.theme} data-paper={look.paper} data-font={prefs.font} data-justify={prefs.justify || undefined} data-dim={dim ? '' : undefined} style={style} ref={rootRef}>
       <div className={`ikr-frame${panelOpen ? ' is-panel' : ''}${overlay ? ' is-overlay' : ''}`} ref={frameRef}>
         <div className="ikr-stage" ref={stageRef}>
           {/* The controls, floating over the text's column (beside the panel, never over it). */}
           <div className={`ikr-float${menuOpen || popover ? ' is-raised' : ''}`} inert={overlay || undefined}>
             <div className="ikr-progress" aria-hidden><div className="ikr-progress-fill" ref={fillRef} style={{ transform: `scaleX(${reading?.progress ?? 0})` }} /></div>
             <div className="ikr-top" ref={chromeRef}>
-              <button type="button" className="ikr-fab" onClick={onBack} aria-label="Back to Articles" title="Back to Articles"><Icon name="back" /></button>
-              <div className="ikr-capsule" role="toolbar" aria-label="Reading">
+              <button type="button" className="ikr-fab glass" onClick={onBack} aria-label="Back to Articles" title="Back to Articles"><Icon name="back" /></button>
+              <div className="ikr-capsule glass" role="toolbar" aria-label="Reading">
                 {!!clean?.headings.length && (
                   <button type="button" className={`ikr-tool${popover === 'contents' ? ' is-active' : ''}`} onClick={() => setPopover(p => (p === 'contents' ? null : 'contents'))} aria-label="Contents" aria-expanded={popover === 'contents'} aria-controls="ikr-contents" title="Contents"><Icon name="contents" /></button>
                 )}
                 <button type="button" className={`ikr-tool ikr-panel-toggle${panelOpen ? ' is-open' : ''}`} onClick={togglePanel} aria-label={panelOpen ? 'Hide Active Reading' : 'Show Active Reading'} aria-expanded={panelOpen} aria-controls="ikr-panel" title={panelOpen ? 'Hide Active Reading' : 'Show Active Reading'}><Icon name="panel" /></button>
                 {canShare && <button type="button" className="ikr-tool" onClick={share} aria-label="Share" title="Share the original's link"><Icon name="share" /></button>}
+                <button type="button" className={`ikr-tool ikr-like${bookmarked ? ' is-liked' : ''}${likePop ? ' is-pop' : ''}`} onClick={() => void toggleBookmark()} aria-label="Bookmark" aria-pressed={bookmarked} title={bookmarked ? 'In Liked: tap to take it out' : 'Add to Liked'}><Icon name="bookmark" /></button>
                 <button type="button" ref={moreRef} className={`ikr-tool${menuOpen ? ' is-active' : ''}`} onClick={() => setMenuOpen(o => !o)} aria-label="More options" aria-haspopup="menu" aria-expanded={menuOpen} aria-controls="ikr-menu" title="More options"><Icon name="more" /></button>
               </div>
             </div>
             <div className="ikr-bottom" ref={bottomRef}>
-              <div className="ikr-capsule" role="toolbar" aria-label="This article">
+              <div className="ikr-capsule glass" role="toolbar" aria-label="This article">
                 <button type="button" className={`ikr-tool${finished ? ' is-on' : ''}`} onClick={toggleFinished} aria-label="Finished" aria-pressed={finished} title={finished ? 'Finished: tap to take it back' : 'Mark as finished'}><Icon name={finished ? 'done' : 'circle'} /></button>
                 <button type="button" className={`ikr-tool${article.keep ? ' is-on' : ''}`} onClick={() => void toggleKeep()} aria-label="Keep offline" aria-pressed={!!article.keep} disabled={keepBusy || view.state !== 'ready'} title={article.keep ? 'Kept offline: tap to stop' : 'Keep offline'}><Icon name="offline" /></button>
               </div>
             </div>
             {menuOpen && <ReaderMenu groups={menuGroups} exports={exports} onClose={closeMenu} />}
-            {popover === 'appearance' && <Appearance prefs={prefs} onChange={setPrefs} onClose={() => { setPopover(null); moreRef.current?.focus({ preventScroll: true }); }} />}
+            {popover === 'appearance' && <Appearance prefs={prefs} dark={dark} onChange={setPrefs} closerRef={sheetCloser} onClose={() => { setPopover(null); moreRef.current?.focus({ preventScroll: true }); }} />}
             {popover === 'contents' && clean && <Contents headings={clean.headings} onGo={goToHeading} onClose={() => setPopover(null)} />}
           </div>
 

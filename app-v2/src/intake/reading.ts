@@ -4,16 +4,22 @@
 //   `ar:<bookmark id>` (type `intake-reading`), written as scrolling rests and on leaving the article;
 // - Finished, only by your tap, in its own record `ac:<bookmark id>` (type `intake-read-mark`); taking it
 //   back writes the same record again. Scrolling to the end marks nothing.
+// - Liked (Navigation 2.1), only by your tap on the reader's bookmark, in its own record `ab:<bookmark id>` (type
+//   `intake-bookmark`, `{ bookmarked }`). Taking it back writes the same record, false, never removes it: a record
+//   says what you chose, and Instapaper's own like counts only for an article without one (`likedOf`, articles.ts).
+//   Nothing is written to Instapaper.
 // When two devices both changed an article's reading before syncing, the copies combine (`mergeReading`,
 // called by storage/merge.ts on every pull): the furthest progress of the two, and the place of the later
-// write. The Finished mark stays last-write-wins, like a routine tick.
+// write. The Finished mark and Liked stay last-write-wins, like a routine tick.
 import type { Place } from './place';
 import { samePlace } from './place';
 
 export const READING_TYPE = 'intake-reading';
 export const READ_MARK_TYPE = 'intake-read-mark';
+export const BOOKMARK_TYPE = 'intake-bookmark';
 export const readingId = (bookmarkId: number) => `ar:${bookmarkId}`;
 export const readMarkId = (bookmarkId: number) => `ac:${bookmarkId}`;
+export const likeId = (bookmarkId: number) => `ab:${bookmarkId}`;
 
 export interface ReadingRecord {
   id: string;
@@ -36,6 +42,14 @@ export interface ReadMarkRecord {
   refId: string;
   at: string;
   value: { finished: boolean };
+}
+
+export interface BookmarkRecord {
+  id: string;
+  type: typeof BOOKMARK_TYPE;
+  refId: string;
+  at: string;
+  value: { bookmarked: boolean };
 }
 
 /** A tenth more read is worth a write even in the same place. */
@@ -71,6 +85,12 @@ export function withPosition(log: unknown[] | undefined, bookmarkId: number, pro
 /** Finished, or taken back: the article's one mark, and nothing else. */
 export function withFinished(log: unknown[] | undefined, bookmarkId: number, finished: boolean, now = new Date()): unknown[] {
   const record: ReadMarkRecord = { id: readMarkId(bookmarkId), type: READ_MARK_TYPE, refId: String(bookmarkId), at: now.toISOString(), value: { finished } };
+  return put(log, record);
+}
+
+/** Liked, or taken back: the article's bookmark, and nothing else (false is kept, so Instapaper's like no longer decides). */
+export function withBookmark(log: unknown[] | undefined, bookmarkId: number, bookmarked: boolean, now = new Date()): unknown[] {
+  const record: BookmarkRecord = { id: likeId(bookmarkId), type: BOOKMARK_TYPE, refId: String(bookmarkId), at: now.toISOString(), value: { bookmarked } };
   return put(log, record);
 }
 

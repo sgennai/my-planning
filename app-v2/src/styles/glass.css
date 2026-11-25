@@ -1,0 +1,95 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   GLASS — the material of everything that floats (Navigation 2.1).
+   ---------------------------------------------------------------------------
+   After iOS 26's Liquid Glass as Matter wears it (the references in
+   SUPPORTING FILES): a clear tint over a blur that lifts the colour behind,
+   a rim lit on its top and left edges and fainter on the far ones, a soft
+   sheen from the top-left, a little relief at the foot, and a shadow that
+   lifts it off the page. A web page can't bend the light behind it (Safari has
+   no SVG backdrop filters), so the depth comes from the rim and the sheen.
+
+   One recipe, several weights:
+     .glass               a surface: the reader's Back, its toolbars (Glass Toolbar)
+     .glass.glass--strong a layer that holds text: menus, Contents (Glass Popover),
+                          Appearance (Glass Sheet)
+   The Morphing Dock (ui/AppShell.tsx) draws the same material along its
+   changing outline (shell.css, `.shell-dock-glass`).
+
+   Each context sets the tones (below: light; the reader's papers and the
+   dock's dark set their own). Low-cost mode (`data-glass="lite"` on the root,
+   ui/glass.ts), for older iPads, lowers only what costs while things move: a
+   smaller blur (what an A10 pays for on every frame of a scroll under the
+   glass) and a tighter lift. What makes it glass stays, all of it static
+   paint: the translucent tint, the lit rim on every edge, the sheen, the
+   relief at the foot and the hairline. Reduce Transparency makes every layer
+   solid.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+:root {
+  --glass-blur: 18px;
+  --glass-sat: 1.8;
+  /* Light: a clear tint, its strong form for text. */
+  --glass-tint: rgba(255, 255, 255, .6);
+  --glass-tint-strong: rgba(255, 255, 255, .86);
+  --glass-solid: #fbfcfe;
+  --glass-sheen: rgba(255, 255, 255, .55);
+  --glass-rim-hi: rgba(255, 255, 255, .9);
+  --glass-rim-side: rgba(255, 255, 255, .45);
+  --glass-rim-lo: rgba(255, 255, 255, .22);
+  --glass-floor: rgba(20, 30, 52, .10);
+  --glass-hairline: rgba(20, 30, 52, .12);
+  --glass-depth: 0 10px 30px rgba(17, 25, 45, .13), 0 2px 6px rgba(17, 25, 45, .06);
+  --glass-depth-strong: 0 22px 54px rgba(14, 21, 36, .2), 0 3px 10px rgba(14, 21, 36, .08);
+}
+:root[data-glass="lite"] {
+  --glass-blur: 10px;
+  --glass-sat: 1.5;
+  /* A tighter lift: one shadow, a smaller spread. */
+  --glass-depth: 0 6px 16px rgba(17, 25, 45, .13);
+  --glass-depth-strong: 0 12px 30px rgba(14, 21, 36, .18);
+}
+
+.glass {
+  border: none;
+  background:
+    radial-gradient(120% 150% at 14% -35%, var(--glass-sheen), transparent 55%),
+    var(--glass-tint);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  box-shadow:
+    /* The rim: lit along the top, then the left, faint at the foot. */
+    inset 0 1px 0 var(--glass-rim-hi),
+    inset 1px 0 0 var(--glass-rim-side),
+    inset -1px 0 0 var(--glass-rim-lo),
+    inset 0 -1px 0 var(--glass-rim-lo),
+    /* Relief: the lower edge a shade deeper, as a lens thickens. */
+    inset 0 -12px 18px -16px var(--glass-floor),
+    /* A hairline that holds the edge on a white page, then the lift. */
+    0 0 0 .5px var(--glass-hairline),
+    var(--glass-depth);
+}
+.glass--strong {
+  background:
+    radial-gradient(120% 90% at 14% -20%, var(--glass-sheen), transparent 50%),
+    var(--glass-tint-strong);
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim-hi),
+    inset 1px 0 0 var(--glass-rim-side),
+    inset -1px 0 0 var(--glass-rim-lo),
+    inset 0 -1px 0 var(--glass-rim-lo),
+    0 0 0 .5px var(--glass-hairline),
+    var(--glass-depth-strong);
+}
+
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass {
+    background: var(--glass-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: 0 0 0 1px var(--glass-hairline), var(--glass-depth);
+  }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass { background: var(--glass-solid); }
+}

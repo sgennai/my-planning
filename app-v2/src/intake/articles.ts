@@ -4,9 +4,11 @@
 //
 // Your own reading state is the app's, not Instapaper's, and it syncs between devices in `progressLog`:
 // - `ar:<bookmarkId>`, type `intake-reading`: how far you have read, and your place (written by the reader);
-// - `ac:<bookmarkId>`, type `intake-read-mark`: Finished, set only by your tap.
-// Instapaper's archive, like and progress are shown as Instapaper's, never taken for those.
-import { READING_TYPE, READ_MARK_TYPE } from './reading';
+// - `ac:<bookmarkId>`, type `intake-read-mark`: Finished, set only by your tap;
+// - `ab:<bookmarkId>`, type `intake-bookmark`: Liked, set only by your tap on the reader's bookmark (2.1).
+// Instapaper's archive and progress are shown as Instapaper's, never taken for those. Its like is the article's
+// Liked only until you choose in ROUTINE: your record, true or false, decides from then on (`likedOf`).
+import { BOOKMARK_TYPE, READING_TYPE, READ_MARK_TYPE } from './reading';
 import type { Place } from './place';
 import type { SyncedBookmark, ParsedArticle } from './types';
 
@@ -30,7 +32,7 @@ export interface Article extends SyncedBookmark {
   keep?: boolean;
 }
 
-export { READING_TYPE, READ_MARK_TYPE, readingId, readMarkId } from './reading';
+export { BOOKMARK_TYPE, READING_TYPE, READ_MARK_TYPE, likeId, readingId, readMarkId } from './reading';
 
 export function domainOf(url: string | null): string | null {
   if (!url) return null;
@@ -143,10 +145,16 @@ export function withParse(a: Article, p: ParsedArticle): Article {
 }
 
 // ── Your reading ───────────────────────────────────────────────────────────
-export interface Reading { progress: number; finished: boolean; place: Place | null }
+export interface Reading {
+  progress: number;
+  finished: boolean;
+  place: Place | null;
+  /** Liked as you chose it in ROUTINE; absent while you haven't (Instapaper's like stands). */
+  bookmarked?: boolean;
+}
 export type Status = 'unread' | 'progress' | 'finished';
 
-interface LogRecord { id?: unknown; type?: unknown; refId?: unknown; value?: { progress?: unknown; finished?: unknown; place?: Place | null }; _deleted?: unknown }
+interface LogRecord { id?: unknown; type?: unknown; refId?: unknown; value?: { progress?: unknown; finished?: unknown; bookmarked?: unknown; place?: Place | null }; _deleted?: unknown }
 
 export function readingIndex(log: unknown[] | undefined): Map<number, Reading> {
   const out = new Map<number, Reading>();
@@ -161,10 +169,17 @@ export function readingIndex(log: unknown[] | undefined): Map<number, Reading> {
       cur.place = r.value?.place ?? null;
     }
     else if (r.type === READ_MARK_TYPE && r.id.startsWith('ac:')) cur.finished = r.value?.finished === true;
+    else if (r.type === BOOKMARK_TYPE && r.id.startsWith('ab:') && typeof r.value?.bookmarked === 'boolean') cur.bookmarked = r.value.bookmarked;
     else continue;
     out.set(id, cur);
   }
   return out;
+}
+
+/** Liked: as you chose it in ROUTINE, else as Instapaper has it. An article you took back stays out, whatever a sync says. */
+export function likedOf(a: Article, reading: ReadonlyMap<number, Reading>): boolean {
+  const own = reading.get(a.id)?.bookmarked;
+  return typeof own === 'boolean' ? own : a.liked;
 }
 
 /** Finished only by your tap; in progress once you are past the opening. */
@@ -183,8 +198,8 @@ export const FILTERS: { id: Filter; label: string }[] = [
   { id: 'unread', label: 'Unread' },
   { id: 'progress', label: 'In progress' },
   { id: 'finished', label: 'Finished' },
-  { id: 'archived', label: 'Archived' },
   { id: 'liked', label: 'Liked' },
+  { id: 'archived', label: 'Archived' },
   { id: 'removed', label: 'Removed' },
 ];
 
@@ -202,7 +217,7 @@ export function matchesFilter(a: Article, f: Filter, reading: ReadonlyMap<number
   switch (f) {
     case 'all': return true;
     case 'archived': return a.archived;
-    case 'liked': return a.liked;
+    case 'liked': return likedOf(a, reading);
     default: return statusOf(a.id, reading) === f;
   }
 }

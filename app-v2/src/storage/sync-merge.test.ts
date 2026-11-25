@@ -20,6 +20,8 @@ import { kitOf, roleOf, withRole, withMembership, withKitLabel, withoutKit } fro
 import { annotationsOf, newArticleNote, newPassage, withAnnotation, withNote, withoutAnnotation, withTakeaway } from '../intake/annotations';
 import { saveArticleInsight } from '../intelligence/saved';
 import type { PassageAnchor } from '../intake/anchor';
+import { withBookmark, withFinished as withArticleFinished, withPosition as withArticlePosition } from '../intake/reading';
+import { readingIndex as articleReadingIndex } from '../intake/articles';
 import { newWebsite, pinnedOf, moveTo, pinPatch, updateWebsite, updateWebsites, websitesOf, withWebsite, withoutWebsite, type Website } from '../intake/websites';
 
 // ── Stand-in Worker: last-write-wins by updatedAt, listed by arrival ─────────
@@ -669,6 +671,61 @@ describe('websites on two devices (Intake › Websites)', () => {
     online.value = true;
     [ipad, iphone] = await settle(ipad, iphone);
     for (const dev of [ipad, iphone]) await as(dev, async () => expect(pinnedOf(await sitesNow()).map(s => s.name)).toEqual(['C', 'A', 'B', 'D']));
+  });
+});
+
+describe('Liked on two devices (Navigation 2.1)', () => {
+  const ARTICLE = 4242;
+  const change = async (f: (log: unknown[]) => unknown[]) => {
+    const d = await read();
+    vi.setSystemTime(tick());
+    await save({ ...d, progressLog: f(d.progressLog) });
+  };
+  const likedHere = async () => articleReadingIndex((await read()).progressLog).get(ARTICLE)?.bookmarked;
+  const all = async (devices: Device[], f: () => Promise<void>) => { for (const d of devices) await as(d, f); };
+
+  it('a bookmark and its taking back reach the other device, the false kept as a record', async () => {
+    let [ipad, iphone] = await twoDevices();
+    ipad = await as(ipad, async () => { await change(log => withBookmark(log, ARTICLE, true, new Date(clock))); await sync(); });
+    iphone = await as(iphone, async () => { tick(); await sync(); expect(await likedHere()).toBe(true); });
+    iphone = await as(iphone, async () => { await change(log => withBookmark(log, ARTICLE, false, new Date(clock))); await sync(); });
+    ipad = await as(ipad, async () => { tick(); await sync(); });
+    await all([ipad, iphone], async () => expect(await likedHere()).toBe(false));
+    expect((server.get(`progressLog:ab:${ARTICLE}`) as { payload?: { value: unknown } } | undefined)?.payload?.value).toEqual({ bookmarked: false });
+  });
+
+  it('changed offline on both: the later tap stands on both, in either order of syncing', async () => {
+    for (const first of ['ipad', 'iphone'] as const) {
+      server.clear();
+      let [ipad, iphone] = await twoDevices();
+      online.value = false;
+      ipad = await as(ipad, () => change(log => withBookmark(log, ARTICLE, true, new Date(clock))));
+      iphone = await as(iphone, () => change(log => withBookmark(log, ARTICLE, false, new Date(clock))));
+      online.value = true;
+      if (first === 'ipad') { ipad = await as(ipad, async () => { tick(); await sync(); }); iphone = await as(iphone, async () => { tick(); await sync(); }); }
+      else { iphone = await as(iphone, async () => { tick(); await sync(); }); ipad = await as(ipad, async () => { tick(); await sync(); }); }
+      ipad = await as(ipad, async () => { tick(); await sync(); });
+      await all([ipad, iphone], async () => expect(await likedHere()).toBe(false));
+    }
+  });
+
+  it('survives a device that knows nothing of it writing the same log (an older version): routine ticks, Finished, reading', async () => {
+    let [ipad, older] = await twoDevices();
+    ipad = await as(ipad, async () => { await change(log => withBookmark(log, ARTICLE, true, new Date(clock))); await sync(); });
+    older = await as(older, async () => {
+      tick(); await sync();
+      // What a version from before 2.1 writes to the same log, none of it reading or dropping `ab:` records.
+      await change(log => setCompletion(log, 'ra-plank', '2026-11-24', 'done'));
+      await change(log => withArticleFinished(log, ARTICLE, true, new Date(clock)));
+      await change(log => withArticlePosition(log, ARTICLE, 0.6, null, new Date(clock)));
+      await sync();
+    });
+    ipad = await as(ipad, async () => { tick(); await sync(); });
+    await all([ipad, older], async () => {
+      const r = articleReadingIndex((await read()).progressLog).get(ARTICLE)!;
+      expect(r).toMatchObject({ bookmarked: true, finished: true, progress: 0.6 });
+    });
+    expect(server.get(`progressLog:ab:${ARTICLE}`)?.deleted).toBeFalsy();
   });
 });
 

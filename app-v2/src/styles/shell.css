@@ -24,6 +24,8 @@
 
   /* Airy: the prototype's values. */
   --dock-bg: rgba(255, 255, 255, .68);
+  /* Low-cost glass's smaller blur lets more of the page through: a veil firms the tint there (icons keep 3:1). */
+  --dock-veil: rgba(255, 255, 255, .22);
   --dock-solid: #FCFDFF;
   --dock-solid-edge: #D6E0F0;
   --dock-edge-line: rgba(255, 255, 255, .93);
@@ -45,6 +47,13 @@
   --dock-tip-ink: #FFFFFF;
   --dock-menu-ink: #23324A;
   --dock-alert: #C2410C;
+  /* Its glass outline (Navigation 2.1): the lit rim, a hairline that holds it on white, the shadow. */
+  --dock-rim-hi: rgba(255, 255, 255, .98);
+  --dock-rim-lo: rgba(255, 255, 255, .5);
+  --dock-rim-end: rgba(255, 255, 255, .82);
+  --dock-hairline: rgba(120, 140, 172, .26);
+  --dock-shadow-c: rgba(30, 52, 86, .24);
+  --dock-sheen: rgba(255, 255, 255, .55);
 }
 
 /* The same glass, dark, wherever the screen behind it is dark: white glass
@@ -56,6 +65,7 @@
 .shell:where(:has(> .shell-main > .cin)),
 .shell:where(:has(> .shell-main > .ik > .ikr[data-theme="dark"])) {
   --dock-bg: rgba(24, 29, 39, .68);
+  --dock-veil: rgba(24, 29, 39, .22);
   --dock-solid: #1A1F29;
   --dock-solid-edge: #343C4A;
   --dock-edge-line: rgba(255, 255, 255, .10);
@@ -74,6 +84,12 @@
   --dock-tip-ink: #14203C;
   --dock-menu-ink: #E6ECF6;
   --dock-alert: #F0A373;
+  --dock-rim-hi: rgba(255, 255, 255, .26);
+  --dock-rim-lo: rgba(255, 255, 255, .06);
+  --dock-rim-end: rgba(255, 255, 255, .14);
+  --dock-hairline: rgba(0, 0, 0, .4);
+  --dock-shadow-c: rgba(0, 0, 0, .55);
+  --dock-sheen: rgba(255, 255, 255, .08);
 }
 
 .shell-main {
@@ -92,28 +108,46 @@
 .shell-main > * { flex: 1 0 auto; min-height: 0; }
 
 /* ── The dock ─────────────────────────────────────────────────────────── */
-.shell-nav {
+/* The container is what is placed; the sections sit in it, and the glass behind them is drawn along an outline
+   (ui/AppShell.tsx, ui/dock-morph.ts): tint and blur clipped to it, its shadow under it, its lit rim over it. The
+   same material as every floating layer (glass.css). */
+.shell-dock {
+  --p: 0;
   position: fixed;
   z-index: 300;
+  pointer-events: none;
+}
+.shell-dock-glass {
+  position: absolute;
+  inset: 0;
+  border-radius: 21px;
+  background:
+    radial-gradient(120% 160% at 14% -40%, var(--dock-sheen), transparent 55%),
+    var(--dock-bg);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+}
+:root[data-glass="lite"] .shell-dock-glass {
+  background:
+    radial-gradient(120% 160% at 14% -40%, var(--dock-sheen), transparent 55%),
+    linear-gradient(var(--dock-veil), var(--dock-veil)),
+    var(--dock-bg);
+}
+.shell-dock-edge { position: absolute; top: -40px; left: -40px; overflow: visible; pointer-events: none; }
+.shell-dock-shadow { fill: var(--dock-shadow-c); }
+.shell-dock-hair { fill: none; stroke: var(--dock-hairline); stroke-width: 1.6; }
+.shell-dock-rim { fill: none; stroke-width: 1.1; }
+.shell-rim-hi { stop-color: var(--dock-rim-hi); }
+.shell-rim-lo { stop-color: var(--dock-rim-lo); }
+.shell-rim-end { stop-color: var(--dock-rim-end); }
+
+.shell-nav {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 3px;
   box-sizing: border-box;
-  border: 1px solid var(--dock-edge-line);
-  border-radius: 20px;
-  background: var(--dock-bg);
-  -webkit-backdrop-filter: blur(18px) saturate(1.2);
-  backdrop-filter: blur(18px) saturate(1.2);
-  box-shadow: var(--dock-shadow);
-}
-/* A fine inner ring, so the edge holds on a white page. */
-.shell-nav::before {
-  content: "";
-  position: absolute;
-  inset: 1px;
-  border-radius: inherit;
-  box-shadow: inset 0 0 0 1px var(--dock-ring);
-  pointer-events: none;
+  pointer-events: auto;
 }
 
 .shell-nav-item {
@@ -177,15 +211,18 @@
 
 /* ── Portrait: horizontal, centred at the foot ────────────────────────── */
 @media (orientation: portrait) {
-  .shell-nav {
+  .shell-dock {
     left: 50%;
     bottom: var(--dock-bottom);
     transform: translateX(-50%);
+  }
+  .shell-nav {
     flex-direction: row;
     min-height: var(--nav-h);
     padding: 6px 8px;
-    border-radius: 21px;
   }
+  /* The current section's name under its icon: the button grows to hold it whole ("Intelligence"). */
+  .shell-nav-item.on { width: auto; min-width: 46px; padding: 0 7px; }
   .shell-nav-item.on .shell-nav-label {
     position: static;
     width: auto;
@@ -205,10 +242,13 @@
 
 /* ── Landscape: vertical, centred down the left ───────────────────────── */
 @media (orientation: landscape) {
-  .shell-nav {
+  .shell-dock {
     top: 50%;
     left: var(--dock-edge);
     transform: translateY(-50%);
+  }
+  .shell-dock-glass { border-radius: 29px; }
+  .shell-nav {
     flex-direction: column;
     padding: 9px 5px;
   }
@@ -257,68 +297,39 @@
   .shell-nav-more.is-open::after { display: none; }
 }
 
-/* ── Intake › Articles: tucked away while the list scrolls down ───────── */
-/* After the approved study (articles-matter-navigation.html) and Matter: scrolling down, the dock sinks
-   and fades into two small round controls, the section (which brings it back) and search; scrolling up,
-   even a little, brings it back. Transform and opacity only; nothing in the page moves. */
-/* Shown at once (so it can take the focus), hidden only once it has gone. */
-.shell-nav.is-retracting {
-  transition: transform 220ms cubic-bezier(.22, .8, .25, 1), opacity 200ms ease, visibility 0s;
+/* ── Intake › Articles: the dock becomes two circles ─────────────────── */
+/* After Matter, as one piece of glass (ui/dock-morph.ts): scrolling down, its outline pinches in the middle,
+   parts, and draws itself into two circles where the first and last controls are; scrolling up, back. --p runs
+   from 0 (the dock) to 1 (the circles), frame by frame, so a turn mid-way just goes back from where it is. The
+   sections between fold away into the waist; the first and last cross into the two round controls (the section,
+   which brings the dock back, and Search), which sit on the circles. */
+.shell-dock.is-retracting .shell-nav-item { transition: background-color 160ms ease, color 160ms ease; }
+.shell-dock.is-retracting .shell-nav > :is(.shell-nav-item, .shell-nav-rule):not(:first-child, .shell-nav-more) {
+  opacity: calc(1 - var(--p) * 2);
+  transform: scale(calc(1 - var(--p) * .5));
 }
-.shell-nav.is-tucked { opacity: 0; visibility: hidden; transition-delay: 0s, 0s, 220ms; }
-.shell-mini {
-  position: fixed;
-  z-index: 300;
-  display: flex;
-  pointer-events: none;
-  opacity: 0;
-  visibility: hidden;
-  transition: transform 220ms cubic-bezier(.22, .8, .25, 1), opacity 200ms ease, visibility 0s linear 220ms;
-}
-.shell-mini.is-shown { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.shell-dock.is-retracting .shell-nav > :is(.shell-nav-item:first-child, .shell-nav-more) { opacity: calc(1 - var(--p) * 1.8); }
+.shell-mini { position: absolute; inset: 0; pointer-events: none; }
 .shell-mini-btn {
-  pointer-events: auto;
+  position: absolute;
   display: grid;
   place-items: center;
   width: 51px;
   height: 51px;
   padding: 0;
-  border: 1px solid var(--dock-edge-line);
+  border: none;
   border-radius: 50%;
-  background: var(--dock-bg);
-  -webkit-backdrop-filter: blur(18px) saturate(1.2);
-  backdrop-filter: blur(18px) saturate(1.2);
-  box-shadow: var(--dock-shadow);
+  background: transparent;
   color: var(--dock-on);
+  opacity: calc(var(--p) * 2.2 - 1.2);
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
-  transition: transform 160ms cubic-bezier(.2, .8, .2, 1);
 }
+.shell-mini.is-shown .shell-mini-btn { pointer-events: auto; }
 .shell-mini-btn svg { width: 22px; height: 22px; }
 .shell-mini-btn:active { transform: scale(.93); }
 .shell-mini-btn:focus-visible { outline: 3px solid var(--dock-focus); outline-offset: 2px; }
-
-@media (orientation: portrait) {
-  .shell-nav.is-tucked { transform: translateX(-50%) translateY(90px) scale(.88); }
-  /* The two controls at the foot's corners. */
-  .shell-mini {
-    left: max(21px, env(safe-area-inset-left, 0px));
-    right: max(21px, env(safe-area-inset-right, 0px));
-    bottom: var(--dock-bottom);
-    justify-content: space-between;
-    transform: translateY(55px) scale(.87);
-  }
-}
 @media (orientation: landscape) {
-  .shell-nav.is-tucked { transform: translate(-80px, -50%) scale(.94); }
-  /* Stacked at the foot of the left edge, where the dock was. */
-  .shell-mini {
-    left: calc(var(--dock-edge) + 4px);
-    bottom: max(20px, env(safe-area-inset-bottom, 0px));
-    flex-direction: column;
-    gap: 9px;
-    transform: translateX(-50px);
-  }
   .shell-mini-btn { width: 48px; height: 48px; }
   .shell-mini-btn svg { width: 20px; height: 20px; }
 }
@@ -389,6 +400,7 @@
 }
 @media (orientation: portrait) and (max-width: 600px) {
   .shell-nav { max-width: calc(100vw - 16px); padding: 6px; gap: 2px; }
+  .shell-nav-item.on { padding: 0 4px; }
   .shell-nav-item { flex: 0 1 46px; min-width: 44px; }
 }
 @media (orientation: landscape) and (max-height: 520px) {
@@ -400,21 +412,19 @@
 /* Translucency is never the only thing holding the dock up: without it, the
    same dock, solid. */
 @media (prefers-reduced-transparency: reduce) {
-  .shell-nav, .shell-mini-btn {
+  .shell-dock-glass {
     background: var(--dock-solid);
-    border-color: var(--dock-solid-edge);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
+  .shell-dock { --dock-hairline: var(--dock-solid-edge); --dock-rim-hi: transparent; --dock-rim-lo: transparent; --dock-rim-end: transparent; }
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .shell-nav, .shell-mini-btn { background: var(--dock-solid); border-color: var(--dock-solid-edge); }
+  .shell-dock-glass { background: var(--dock-solid); }
 }
 @media (prefers-reduced-motion: reduce) {
   .shell-nav-item,
   .shell-nav-item::after,
-  .shell-nav.is-retracting,
-  .shell-mini,
   .shell-mini-btn { transition: none; }
   .shell-nav-item:active,
   .shell-mini-btn:active { transform: none; }
