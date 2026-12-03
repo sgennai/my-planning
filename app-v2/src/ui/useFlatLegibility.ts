@@ -1,4 +1,4 @@
-// Navigation 2.2 preview: the reader's controls on the flat B+B glass, where there is no lens (a browser that cannot
+// Navigation 2.2: the reader's controls on the flat B+B glass, where there is no lens (a browser that cannot
 // put SVG filters on elements). Each icon kept legible as the lens keeps it (ui/legibility.ts): the ink that contrasts
 // more, then, only if needed, the glass's own tint thickened behind it, in the same veil band. With no lens to model
 // the page, its brightness under each icon comes from what the page is made of there (the paper, the text, a picture

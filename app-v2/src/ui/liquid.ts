@@ -1,9 +1,10 @@
-// Navigation 2.2 preview: Liquid Glass B+B, the provisional reference chosen in the Liquid Glass Studio on 27 Nov
-// 2026 (Edge B · Balanced, Material B · Balanced), beside the current glass (Navigation 2.1) for an A/B comparison
-// inside ROUTINE itself.
+// Navigation 2.2: Liquid Glass B+B, the reference chosen in the Liquid Glass Studio on 27 Nov 2026 (Edge B · Balanced,
+// Material B · Balanced), refined to Edge B2 and approved on 28 Nov; accepted on the iPhone on 3 Dec.
 //
-// Preview builds only (VITE_PREVIEW): a production build never sets `data-liquid` on the root, so none of the B+B
-// rules (styles/liquid-bb.css) apply there and the lens (ui/lens.ts) is never mounted.
+// Every build draws it (`data-liquid="bb"` on the root, styles/liquid-bb.css, the lens of ui/lens.ts). A preview build
+// (VITE_PREVIEW, the isolated preview) adds what only it offers: the Current/New switch beside the glass of
+// Navigation 2.1 (ui/PreviewGlass.tsx), Solid controls, the measurements (ui/preview-perf.ts) and the engineering
+// switches below. The 2.1 glass itself (ui/glass.ts, styles/glass.css) stays underneath, as it was.
 //
 // One material, three ways of drawing it, chosen per surface and device, never by you:
 // - the lens (`live`): the reader's three small floating controls hold a copy of the page behind them, bent at the
@@ -82,7 +83,8 @@ export type LensTier = 'live' | 'rest' | 'flat';
 export type Bench = 'none' | 'current' | 'bb-flat' | 'bb-orig' | 'bb-opt';
 
 const LOOK_KEY = 'routine-preview-glass';
-const TIER_KEY = 'routine-preview-lens';
+/** The lens's tier on this device (every build; beside Navigation 2.1's own 'my-planning-glass'). */
+const TIER_KEY = 'my-planning-lens';
 
 interface Saved { look: Look; solid: boolean }
 function recall(): Saved {
@@ -104,13 +106,12 @@ export const SLIDE_FOLLOW = !(PREVIEW && params.get('slide') === 'carry');
 /** Benchmarks only: the reader's controls stay in view while the page scrolls down (as the Studio's did). */
 export const BENCH_HOLD = PREVIEW && params.get('hold') === '1';
 
-let state: Saved = PREVIEW ? recall() : { look: 'current', solid: false };
+let state: Saved = PREVIEW ? recall() : { look: 'bb', solid: false };
 if (BENCH) state = { look: BENCH === 'current' || BENCH === 'none' ? 'current' : 'bb', solid: false };
 const listeners = new Set<() => void>();
 
 function apply() {
   const root = document.documentElement;
-  if (!PREVIEW) return;
   if (state.look === 'bb') root.dataset.liquid = 'bb'; else delete root.dataset.liquid;
   if (state.solid) root.dataset.solid = ''; else delete root.dataset.solid;
   if (BENCH === 'none') root.dataset.bench = 'none';
@@ -287,7 +288,6 @@ async function drawRims() {
 
 /** At start, before anything is drawn (main.tsx). */
 export function initLiquid() {
-  if (!PREVIEW) return;
   apply();
   void drawRims();
   // A screen whose resolution changes (a window moved to another display) gets rims drawn for it.

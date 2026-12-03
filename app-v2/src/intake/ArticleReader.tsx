@@ -41,7 +41,7 @@ import { ReaderMenu } from './ReaderMenu';
 import type { FetchOutcome } from './sync';
 import { useDockMode, type DockMode } from '../ui/dock';
 import { appScrolled, watchScroll } from '../ui/scroll-direction';
-import { BENCH_HOLD, LEGIBILITY, PREVIEW } from '../ui/liquid';
+import { BENCH_HOLD, LEGIBILITY } from '../ui/liquid';
 import { setSurface, surfaceOf } from '../ui/systemSurface';
 import { LensLayers, RimLayer } from '../ui/LensLayers';
 import { useReaderLens } from '../ui/useReaderLens';
@@ -565,11 +565,11 @@ export function ArticleReader({ article, reading, content, onBack, onPersist, fe
     ...(dim ? { '--ikr-dim': dim.mix, '--ikr-dim-srgb': dim.srgb } : {}),
   } as CSSProperties;
   // The system area beside the page (the status bar on an iPhone or iPad) takes the paper's colour as you see it,
-  // dimming included, before the section's (preview, ui/systemSurface.ts); given back when the reader closes.
+  // dimming included, before the section's (ui/systemSurface.ts); given back when the reader closes.
   useLayoutEffect(() => {
-    if (PREVIEW) setSurface('reader', surfaceOf(frameRef.current));
+    setSurface('reader', surfaceOf(frameRef.current));
   }, [look.theme, look.paper, dim?.mix]);
-  useLayoutEffect(() => () => { if (PREVIEW) setSurface('reader', null); }, []);
+  useLayoutEffect(() => () => { setSurface('reader', null); }, []);
   const author = authorOf(article);
   const published = article.lead?.publishedAt ?? article.publishedAt;
   const title = titleOf(article);

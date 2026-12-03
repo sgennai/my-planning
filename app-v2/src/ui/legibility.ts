@@ -1,4 +1,4 @@
-// Navigation 2.2 preview: keeping every icon on B+B glass legible (3:1 at least) without making the glass less glassy.
+// Navigation 2.2: keeping every icon on B+B glass legible (3:1 at least) without making the glass less glassy.
 //
 // B+B is translucent (24% veil, 7 px blur), so what passes behind an icon shows through: a dark photograph's edge
 // under a toolbar icon, dark text behind the dock, a dark thumbnail under a tucked circle. Per icon, from what lies

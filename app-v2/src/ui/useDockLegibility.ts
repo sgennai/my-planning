@@ -1,4 +1,4 @@
-// Navigation 2.2 preview: the dock's icons kept legible on B+B glass (ui/legibility.ts). No page can read the pixels
+// Navigation 2.2: the dock's icons kept legible on B+B glass (ui/legibility.ts). No page can read the pixels
 // behind the dock, so each icon's darkest and brightest background comes from what the page is made of there (its
 // background colours, text and its size, pictures; a picture that can't be read counts as the worst either way),
 // seen through the dock's glass; a veil of the dock's own tint thickens behind the icons that need it, as one soft

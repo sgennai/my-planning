@@ -1,10 +1,10 @@
 /* ═══════════════════════════════════════════════════════════════════════════
-   LIQUID GLASS B+B — Navigation 2.2 preview (ui/liquid.ts, ui/lens.ts).
+   LIQUID GLASS B+B — Navigation 2.2 (ui/liquid.ts, ui/lens.ts).
    ---------------------------------------------------------------------------
-   The provisional reference chosen in the Liquid Glass Studio (27 Nov 2026):
-   Edge B · Balanced, Material B · Balanced. Everything here sits under
-   :root[data-liquid="bb"], which only a preview build sets, so the current
-   glass (glass.css, shell.css) is untouched and a production build is too.
+   The reference chosen in the Liquid Glass Studio (27 Nov 2026): Edge B ·
+   Balanced, Material B · Balanced (Edge B2 since 28 Nov). Everything here
+   sits under :root[data-liquid="bb"], which every build sets (ui/liquid.ts),
+   over the Navigation 2.1 glass (glass.css, shell.css), itself unchanged.
 
    The material: a 7px blur, then saturation, contrast and brightness (light
    1.7 / .78 / 1.12, dark 1.5 / .82 / .74), under a tint (light: white 24%;

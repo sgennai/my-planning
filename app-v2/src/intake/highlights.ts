@@ -43,7 +43,7 @@ function show(reg: Registry, name: string, ranges: Range[]): void {
   for (const r of ranges) h.add(r);
 }
 
-// The Liquid Glass preview's lens (ui/lens.ts) draws your highlights on its copies of the article too.
+// The Liquid Glass lens (ui/lens.ts) draws your highlights on its copies of the article too.
 type Watcher = (name: HighlightNames, ranges: Range[]) => void;
 const watchers = new Set<Watcher>();
 export function onHighlights(w: Watcher): () => void {

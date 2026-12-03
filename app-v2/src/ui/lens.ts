@@ -1,4 +1,4 @@
-// The lens (Liquid Glass B+B, Navigation 2.2 preview, ui/liquid.ts): each of the reader's three small floating
+// The lens (Liquid Glass B+B, Navigation 2.2, ui/liquid.ts): each of the reader's three small floating
 // controls (Back, the toolbar, the foot's Finished and Keep offline) holds a copy of the article behind it, bent at
 // the rim by an SVG displacement map, blurred and toned by the same filter, tinted, then edged
 // (styles/liquid-bb.css). Safari refuses SVG filters inside backdrop-filter (WebKit bug 245510), so a copy it is.

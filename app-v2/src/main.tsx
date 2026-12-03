@@ -14,12 +14,12 @@ import './styles/shell.css'
 import './styles/routine.css'
 import './styles/screens.css'
 import './styles/cinematic.css'
-// Navigation 2.2 preview (Liquid Glass B+B): inert unless a preview build sets data-liquid on the root.
+// Navigation 2.2, Liquid Glass B+B: applies once data-liquid is on the root (initLiquid).
 import './styles/liquid-bb.css'
 
 // Full glass, or its low-cost form on an older device (ui/glass.ts), before anything is drawn.
 initGlass()
-// The preview's glass switch and its measurements (preview builds only).
+// Liquid Glass B+B; then the preview's measurements (preview builds only).
 initLiquid()
 initPreviewPerf()
 

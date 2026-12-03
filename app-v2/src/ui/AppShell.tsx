@@ -66,8 +66,8 @@ export function AppShell({
   const glassRef = useRef<HTMLSpanElement | null>(null);
   const capsRef = useRef<HTMLDivElement | null>(null);
   const svgId = useId().replace(/:/g, '');
-  // Navigation 2.2 preview: which glass (Current, or Liquid Glass B+B), and the solid-controls option.
-  const bb = useSyncExternalStore(subscribe, getLook) === 'bb' && PREVIEW;
+  // Navigation 2.2: Liquid Glass B+B (the preview can switch to the current glass), and the preview's solid controls.
+  const bb = useSyncExternalStore(subscribe, getLook) === 'bb';
   const solid = useSyncExternalStore(subscribe, isSolid);
   const circleRims = useRef<(HTMLSpanElement | null)[]>([]);
   const veilRef = useRef<HTMLSpanElement | null>(null);
@@ -98,7 +98,7 @@ export function AppShell({
       const d = dockOutline(shape, p);
       glass.style.clipPath = `path('${d}')`;
       glass.style.setProperty('-webkit-clip-path', `path('${d}')`);
-      // The legibility veil (preview, Liquid Glass B+B) is cut to the same outline.
+      // The legibility veil (Liquid Glass B+B) is cut to the same outline.
       if (veilRef.current) { veilRef.current.style.clipPath = `path('${d}')`; veilRef.current.style.setProperty('-webkit-clip-path', `path('${d}')`); }
       for (const o of outlines) o.setAttribute('d', d);
       dock.style.setProperty('--p', p.toFixed(3));
@@ -127,8 +127,8 @@ export function AppShell({
         b.style.left = `${(vertical ? across : at) - r1}px`;
         b.style.top = `${(vertical ? at : across) - r1}px`;
       });
-      // Liquid Glass B+B (preview): the edge round the dock at rest, and round each circle once tucked.
-      if (PREVIEW) {
+      // Liquid Glass B+B: the edge round the dock at rest, and round each circle once tucked.
+      if (bb) {
         const r0 = shape.r0;
         circleRims.current.forEach((el, i) => {
           if (!el || !shape) return;
@@ -149,10 +149,9 @@ export function AppShell({
     return () => { sizes.disconnect(); driver.stop(); morph.current = null; };
   }, [bare, morphing, bb]);
   // The system area beside the page (the status bar on an iPhone or iPad) takes the colour of the section's surface
-  // (preview, ui/systemSurface.ts): read from the section's own root, again whenever it is replaced or restyled (a
-  // sub-view of Intelligence) and when the theme changes. An open article says its own (ArticleReader).
+  // (ui/systemSurface.ts): read from the section's own root, again whenever it is replaced or restyled (a sub-view of
+  // Intelligence) and when the theme changes. An open article says its own (ArticleReader).
   useLayoutEffect(() => {
-    if (!PREVIEW) return;
     const main = mainRef.current;
     if (!main) return;
     let frame = 0;
@@ -171,7 +170,7 @@ export function AppShell({
     return () => { roots.disconnect(); look.disconnect(); cancelAnimationFrame(frame); };
   }, [appPage, theme, bare]);
 
-  // Liquid Glass B+B (preview): each icon legible over whatever passes behind the dock (ui/useDockLegibility.ts).
+  // Liquid Glass B+B: each icon legible over whatever passes behind the dock (ui/useDockLegibility.ts).
   useDockLegibility({ on: bb && !bare && LEGIBILITY && !solid, dock: dockRef, nav: navRef, caps: capsRef, glass: glassRef, veil: veilRef, tucked: isTucked, context: `${appPage}|${theme}` });
   useEffect(() => {
     morph.current?.to(isTucked ? 1 : 0, window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -243,7 +242,7 @@ export function AppShell({
           </defs>
           <g mask={`url(#${svgId}-out)`}>
             <path data-outline="" className="shell-dock-shadow" transform="translate(0 7)" filter={`url(#${svgId}-soft)`} />
-            {/* Liquid Glass B+B (preview): a contact shadow instead: a faint spread, a tight shadow, a contact line. */}
+            {/* Liquid Glass B+B: a contact shadow instead: a faint spread, a tight shadow, a contact line. */}
             {bb && <path data-outline="" className="lq-dock-spread" transform="translate(0 3)" filter={`url(#${svgId}-spread)`} />}
             {bb && <path data-outline="" className="lq-dock-tight" transform="translate(0 .5)" filter={`url(#${svgId}-tight)`} />}
             {bb && <path data-outline="" className="lq-dock-contact" />}

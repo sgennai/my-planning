@@ -5,7 +5,6 @@ import { pad, hexToRgba, colorValToBackground, ViewSwitcher } from '../ui/helper
 import { startOfDay, startOfWeek, addDays, isSameDay, toMinutes, formatDateShort, formatRange, blocksForDate, makeOverrideKey, resolvedRoutineForDate, applyElsewhereFilter } from '../helpers/calendar-utils';
 import { expandEventsForWindow, fetchICS, proxyKeyFor } from '../helpers/ics-parser';
 import { fetchWeather, wmoIcon } from '../helpers/weather';
-import { PREVIEW } from '../ui/liquid';
 import { useMediaQuery, useTickingClock } from '../main-app';
 import { TodayScreen } from './today/TodayScreen';
 import { TodayMiniMonth } from './today/TodayMiniMonth';
@@ -161,11 +160,8 @@ export function CalendarScreen({ data, saving, lastSyncedAt, error, onReload, on
   }, [persistData]);
   const currentTheme = (data.prefs && data.prefs.theme) || 'light';
 
-  // Keep <meta name="theme-color"> in sync with the JS-toggled theme
+  // The JS-toggled theme on the root. <meta name="theme-color"> has one writer, ui/systemSurface.ts (Navigation 2.2).
   useEffect(() => {
-    // In the Navigation 2.2 preview the system area's colour has one writer (ui/systemSurface.ts).
-    const meta = PREVIEW ? null : document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', currentTheme === 'dark' ? '#0C0C0E' : '#F9F9F7');
     document.documentElement.setAttribute('data-theme', currentTheme);
   }, [currentTheme]);
 

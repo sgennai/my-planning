@@ -50,7 +50,6 @@ function surfaceOf(el: Element): Surface {
 // ── The frame loop ───────────────────────────────────────────────────────────
 let target: Element | null = null;
 let running = false, prev = 0, prevTop = 0, lastScroll = -1e9, idleLeft = 60;
-let session: number[] | null = null;
 
 function tick(now: number) {
   const el = target;
@@ -59,9 +58,7 @@ function tick(now: number) {
   if (prev) {
     const dt = now - prev;
     if (top !== prevTop) {
-      const surface = surfaceOf(el);
-      push(`${lookKey()}|${surface}`, dt);
-      if (session && surface === 'reader-controls') session.push(dt);
+      push(`${lookKey()}|${surfaceOf(el)}`, dt);
     } else if (idleLeft > 0 && now - lastScroll > 300) { store.idle.push(Math.round(dt * 10) / 10); idleLeft--; }
   }
   prev = now; prevTop = top;
@@ -81,16 +78,6 @@ export function noteMorph(ms: number[]) {
   if (!PREVIEW) return;
   for (const m of ms) push(`${lookKey()}|morph`, m);
   save();
-}
-
-/** A reading session (an article open): its frames with the controls in view, for the lens's tier. */
-export function startReaderSession() { session = []; }
-export function endReaderSession(): { p95: number; n: number } | null {
-  const s = session;
-  session = null;
-  if (!s || !s.length) return null;
-  const sorted = [...s].sort((a, b) => a - b);
-  return { p95: sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))], n: s.length };
 }
 
 export function initPreviewPerf() {

@@ -1,10 +1,10 @@
-// Navigation 2.2 preview: the reader's side of Liquid Glass B+B. Which glass is on (the preview's switch), whether its
-// controls get the lens on this device (ui/liquid.ts), the lens itself once the article is drawn (ui/lens.ts), the
-// light of a touch, and each reading session's frames for the lens's tier. Nothing here runs in a production build.
+// Navigation 2.2: the reader's side of Liquid Glass B+B. Which glass is on (B+B; the preview's switch can show the
+// current one), whether its controls get the lens on this device (ui/liquid.ts), the lens itself once the article is
+// drawn (ui/lens.ts), the light of a touch, and each reading session's frames for the lens's tier (ui/reader-frames.ts).
 import { useEffect, useMemo, useSyncExternalStore, type RefObject } from 'react';
-import { BENCH, BENCH_HOLD, PREVIEW, getLook, isSolid, lensTier, noteLensSession, subscribe } from './liquid';
+import { BENCH, BENCH_HOLD, getLook, isSolid, lensTier, noteLensSession, subscribe } from './liquid';
 import { ReaderLens, markActive } from './lens';
-import { endReaderSession, startReaderSession } from './preview-perf';
+import { endReaderSession, startReaderSession } from './reader-frames';
 
 const plainQuery = '(prefers-reduced-transparency: reduce), (prefers-contrast: more)';
 const subscribePlain = (f: () => void) => {
@@ -27,7 +27,7 @@ export function useReaderLens({ root, scroller, controls, drawn, articleId }: Op
   const look = useSyncExternalStore(subscribe, getLook);
   const solid = useSyncExternalStore(subscribe, isSolid);
   const plain = useSyncExternalStore(subscribePlain, isPlain);
-  const bb = PREVIEW && look === 'bb';
+  const bb = look === 'bb';
   // Judged when an article opens (or the glass is switched), never in the middle of one.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const tier = useMemo(() => lensTier(), [articleId, bb]);
@@ -48,14 +48,17 @@ export function useReaderLens({ root, scroller, controls, drawn, articleId }: Op
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lensOn, drawn, tier]);
 
-  // Each article read with the live lens: were its frames with the controls in view slow?
+  // Each article read with the live lens: were its frames with the controls in view slow? (The slow-device fallback.)
   useEffect(() => {
-    if (!PREVIEW) return;
-    startReaderSession();
+    const sc = scroller.current;
+    if (!sc || !lensOn || tier !== 'live') return;
+    startReaderSession(sc);
     return () => {
       const s = endReaderSession();
-      if (s && lensOn && tier === 'live') noteLensSession(s.p95, s.n);
+      if (s) noteLensSession(s.p95, s.n);
     };
+    // The scroller's ref is stable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [articleId, lensOn, tier]);
 
   // A touch lights the glass from where it lands.
