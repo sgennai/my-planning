@@ -41,6 +41,11 @@ import { ReaderMenu } from './ReaderMenu';
 import type { FetchOutcome } from './sync';
 import { useDockMode, type DockMode } from '../ui/dock';
 import { appScrolled, watchScroll } from '../ui/scroll-direction';
+import { BENCH_HOLD, LEGIBILITY, PREVIEW } from '../ui/liquid';
+import { setSurface, surfaceOf } from '../ui/systemSurface';
+import { LensLayers, RimLayer } from '../ui/LensLayers';
+import { useReaderLens } from '../ui/useReaderLens';
+import { useFlatLegibility } from '../ui/useFlatLegibility';
 
 type Log = { progressLog?: unknown[]; content?: unknown[] } & Record<string, unknown>;
 /** Saves the app's data; true once it is on this device, false if saving failed (main-app's `persist`). */
@@ -139,6 +144,10 @@ export function ArticleReader({ article, reading, content, onBack, onPersist, fe
   const chromeRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const fillRef = useRef<HTMLDivElement>(null);
+  // The three glass controls (Navigation 2.2 preview: Liquid Glass B+B gives them the lens).
+  const fabRef = useRef<HTMLButtonElement>(null);
+  const topCapRef = useRef<HTMLDivElement>(null);
+  const footCapRef = useRef<HTMLDivElement>(null);
   const keptBy = useRef<number | undefined>(article.keep ? article.id : undefined);
 
   // ── The article ──────────────────────────────────────────────────────────
@@ -182,6 +191,8 @@ export function ArticleReader({ article, reading, content, onBack, onPersist, fe
   const deck = clean ? deckOf(descriptionOf(article), clean.start) : null;
   const minutes = minutesOf(article.words ?? (view.state === 'ready' ? view.body.words : null));
   const finished = statusOf(id, new Map(reading ? [[id, reading]] : [])) === 'finished';
+  const { bb, lensOn, flatOn } = useReaderLens({ root: rootRef, scroller: scrollRef, controls: [fabRef, topCapRef, footCapRef], drawn: clean, articleId: id });
+  useFlatLegibility({ on: flatOn && LEGIBILITY && !!clean, root: rootRef, scroller: scrollRef, controls: [fabRef, topCapRef, footCapRef] });
 
   // ── Your place ───────────────────────────────────────────────────────────
   const place = useRef<Place | null>(reading?.place ?? null);
@@ -313,7 +324,7 @@ export function ArticleReader({ article, reading, content, onBack, onPersist, fe
     // The controls: your move down sends them away, up or the top brings them back, at once in either direction.
     // A position the reader put the page at (a place, a jump, a picture, a reflow) only moves where the next move
     // counts from (markQuiet).
-    const watch = watchScroll(sc, { onDirection: d => setHidden(d === 'hide'), held: () => held.current });
+    const watch = watchScroll(sc, { onDirection: d => setHidden(d === 'hide'), held: () => held.current || BENCH_HOLD });
     const onScroll = () => {
       if (restoring.current && (ownTop.current === null || Math.abs(sc.scrollTop - ownTop.current) > 2)) restoring.current = null;
       const mine = pressing.current || Date.now() - inputAt.current < YOURS_MS;
@@ -553,6 +564,12 @@ export function ArticleReader({ article, reading, content, onBack, onPersist, fe
     '--ikr-measure': `${prefs.measure}px`,
     ...(dim ? { '--ikr-dim': dim.mix, '--ikr-dim-srgb': dim.srgb } : {}),
   } as CSSProperties;
+  // The system area beside the page (the status bar on an iPhone or iPad) takes the paper's colour as you see it,
+  // dimming included, before the section's (preview, ui/systemSurface.ts); given back when the reader closes.
+  useLayoutEffect(() => {
+    if (PREVIEW) setSurface('reader', surfaceOf(frameRef.current));
+  }, [look.theme, look.paper, dim?.mix]);
+  useLayoutEffect(() => () => { if (PREVIEW) setSurface('reader', null); }, []);
   const author = authorOf(article);
   const published = article.lead?.publishedAt ?? article.publishedAt;
   const title = titleOf(article);
@@ -596,8 +613,9 @@ export function ArticleReader({ article, reading, content, onBack, onPersist, fe
           <div className={`ikr-float${menuOpen || popover ? ' is-raised' : ''}`} inert={overlay || undefined}>
             <div className="ikr-progress" aria-hidden><div className="ikr-progress-fill" ref={fillRef} style={{ transform: `scaleX(${reading?.progress ?? 0})` }} /></div>
             <div className="ikr-top" ref={chromeRef}>
-              <button type="button" className="ikr-fab glass" onClick={onBack} aria-label="Back to Articles" title="Back to Articles"><Icon name="back" /></button>
-              <div className="ikr-capsule glass" role="toolbar" aria-label="Reading">
+              <button type="button" className="ikr-fab glass" ref={fabRef} onClick={onBack} aria-label="Back to Articles" title="Back to Articles">{lensOn && <LensLayers />}<Icon name="back" />{bb && <RimLayer />}</button>
+              <div className="ikr-capsule glass" role="toolbar" aria-label="Reading" ref={topCapRef}>
+                {lensOn && <LensLayers />}
                 {!!clean?.headings.length && (
                   <button type="button" className={`ikr-tool${popover === 'contents' ? ' is-active' : ''}`} onClick={() => setPopover(p => (p === 'contents' ? null : 'contents'))} aria-label="Contents" aria-expanded={popover === 'contents'} aria-controls="ikr-contents" title="Contents"><Icon name="contents" /></button>
                 )}
@@ -605,12 +623,15 @@ export function ArticleReader({ article, reading, content, onBack, onPersist, fe
                 {canShare && <button type="button" className="ikr-tool" onClick={share} aria-label="Share" title="Share the original's link"><Icon name="share" /></button>}
                 <button type="button" className={`ikr-tool ikr-like${bookmarked ? ' is-liked' : ''}${likePop ? ' is-pop' : ''}`} onClick={() => void toggleBookmark()} aria-label="Bookmark" aria-pressed={bookmarked} title={bookmarked ? 'In Liked: tap to take it out' : 'Add to Liked'}><Icon name="bookmark" /></button>
                 <button type="button" ref={moreRef} className={`ikr-tool${menuOpen ? ' is-active' : ''}`} onClick={() => setMenuOpen(o => !o)} aria-label="More options" aria-haspopup="menu" aria-expanded={menuOpen} aria-controls="ikr-menu" title="More options"><Icon name="more" /></button>
+                {bb && <RimLayer />}
               </div>
             </div>
             <div className="ikr-bottom" ref={bottomRef}>
-              <div className="ikr-capsule glass" role="toolbar" aria-label="This article">
+              <div className="ikr-capsule glass" role="toolbar" aria-label="This article" ref={footCapRef}>
+                {lensOn && <LensLayers />}
                 <button type="button" className={`ikr-tool${finished ? ' is-on' : ''}`} onClick={toggleFinished} aria-label="Finished" aria-pressed={finished} title={finished ? 'Finished: tap to take it back' : 'Mark as finished'}><Icon name={finished ? 'done' : 'circle'} /></button>
                 <button type="button" className={`ikr-tool${article.keep ? ' is-on' : ''}`} onClick={() => void toggleKeep()} aria-label="Keep offline" aria-pressed={!!article.keep} disabled={keepBusy || view.state !== 'ready'} title={article.keep ? 'Kept offline: tap to stop' : 'Keep offline'}><Icon name="offline" /></button>
+                {bb && <RimLayer />}
               </div>
             </div>
             {menuOpen && <ReaderMenu groups={menuGroups} exports={exports} onClose={closeMenu} />}

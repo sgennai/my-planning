@@ -1,0 +1,337 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   LIQUID GLASS B+B — Navigation 2.2 preview (ui/liquid.ts, ui/lens.ts).
+   ---------------------------------------------------------------------------
+   The provisional reference chosen in the Liquid Glass Studio (27 Nov 2026):
+   Edge B · Balanced, Material B · Balanced. Everything here sits under
+   :root[data-liquid="bb"], which only a preview build sets, so the current
+   glass (glass.css, shell.css) is untouched and a production build is too.
+
+   The material: a 7px blur, then saturation, contrast and brightness (light
+   1.7 / .78 / 1.12, dark 1.5 / .82 / .74), under a tint (light: white 24%;
+   dark: rgba(28, 32, 44, .3)). The reader's three small controls draw it with
+   the lens (the page copied, bent at the rim: ui/lens.ts); everything else
+   with the compositor's backdrop blur, the same numbers. The edge: one 9-slice
+   image per corner radius (--lq-rim-<R>, -d on dark glass): white along the
+   top (90%) and the foot (80%), grey at the sides (60%), blended round the
+   ends, 0.75px, an inner bevel (40% over 4px), and a contact shadow (60%)
+   instead of a drop shadow. Menus and sheets hold text: they keep their
+   stronger tint (2.1's, per paper) and a lift, over the B+B blur and edge.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+:root[data-liquid="bb"] {
+  --lq-blur: 7px;
+  --lq-sat: 1.7;
+  --lq-con: .78;
+  --lq-bri: 1.12;
+  --lq-tint: rgba(255, 255, 255, .24);
+  --lq-ink-dark-glass: #f5f7fa;
+  /* Contact only: a half-pixel contact line, a tight shadow, a faint spread (60%). */
+  --lq-shadow: 0 0 0 .5px rgba(0, 0, 0, .084), 0 .5px 1.5px rgba(0, 0, 0, .12), 0 3px 12px rgba(0, 0, 0, .048);
+  --lq-backdrop: blur(var(--lq-blur)) saturate(var(--lq-sat)) contrast(var(--lq-con)) brightness(var(--lq-bri));
+}
+/* Dark glass: the reader's dark papers, a control over a dark picture, a dark screen behind the dock. The filter is
+   declared again here: a custom property's var()s are resolved where it is declared, so the root's would keep the light
+   material's saturation, contrast and brightness under the dark tint (as the preview did until 28 Nov). */
+:root[data-liquid="bb"] .ikr[data-theme="dark"],
+:root[data-liquid="bb"] [data-lq-tone="dark"] {
+  --lq-sat: 1.5;
+  --lq-con: .82;
+  --lq-bri: .74;
+  --lq-tint: rgba(28, 32, 44, .3);
+  --lq-backdrop: blur(var(--lq-blur)) saturate(var(--lq-sat)) contrast(var(--lq-con)) brightness(var(--lq-bri));
+}
+
+/* ── The reader's controls: Back, the toolbar, the foot ─────────────────── */
+:root[data-liquid="bb"] :is(.ikr-fab, .ikr-capsule).glass {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--lq-tint);
+  -webkit-backdrop-filter: var(--lq-backdrop);
+  backdrop-filter: var(--lq-backdrop);
+  box-shadow: var(--lq-shadow);
+}
+/* With the lens: the copy is the material; the control itself is clear. */
+:root[data-liquid="bb"] .glass.lq-lensed { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-liquid="bb"] :is(.ikr-fab, .ikr-capsule)[data-lq-tone="dark"] { color: var(--lq-ink-dark-glass); }
+/* Each icon's own ink (ui/lens.ts, ui/legibility.ts): the light one or the dark one, whichever contrasts more with
+   what lies under that icon; the dark one is the page's own ink (near black on the dark theme). */
+:root[data-liquid="bb"] .glass { --lq-ink-on-light: var(--ikr-ink); --lq-veil-rgb: 255 255 255; }
+:root[data-liquid="bb"] .ikr[data-theme="dark"] .glass { --lq-ink-on-light: #1d2027; }
+:root[data-liquid="bb"] :is([data-lq-tone="dark"], .ikr[data-theme="dark"] .glass) { --lq-veil-rgb: 28 32 44; }
+:root[data-liquid="bb"] :is(.ikr-fab, .ikr-tool:not(.is-active):not(.is-on):not(.is-open))[data-lq-ink="light"] { color: var(--lq-ink-dark-glass); }
+:root[data-liquid="bb"] :is(.ikr-fab, .ikr-tool:not(.is-active):not(.is-on):not(.is-open))[data-lq-ink="dark"] { color: var(--lq-ink-on-light); }
+/* The legibility veil: the glass's own tint, thickened behind the icons that need it, strongest at each icon's centre,
+   feathered towards the rim; its strengths are registered numbers, so a change fades rather than jumps. */
+@property --lq-va0 { syntax: '<number>'; inherits: false; initial-value: 0; }
+@property --lq-va1 { syntax: '<number>'; inherits: false; initial-value: 0; }
+@property --lq-va2 { syntax: '<number>'; inherits: false; initial-value: 0; }
+@property --lq-va3 { syntax: '<number>'; inherits: false; initial-value: 0; }
+@property --lq-va4 { syntax: '<number>'; inherits: false; initial-value: 0; }
+@property --lq-va5 { syntax: '<number>'; inherits: false; initial-value: 0; }
+@property --lq-va6 { syntax: '<number>'; inherits: false; initial-value: 0; }
+@property --lq-va7 { syntax: '<number>'; inherits: false; initial-value: 0; }
+@property --lq-va8 { syntax: '<number>'; inherits: false; initial-value: 0; }
+@property --lq-va9 { syntax: '<number>'; inherits: false; initial-value: 0; }
+.lq-veil, .lq-dock-veil {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  display: block;
+  border-radius: inherit;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22%, #000 78%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 22%, #000 78%, transparent 100%);
+  transition: --lq-va0 280ms ease, --lq-va1 280ms ease, --lq-va2 280ms ease, --lq-va3 280ms ease, --lq-va4 280ms ease,
+    --lq-va5 280ms ease, --lq-va6 280ms ease, --lq-va7 280ms ease, --lq-va8 280ms ease, --lq-va9 280ms ease;
+}
+@media (prefers-reduced-motion: reduce) { .lq-veil, .lq-dock-veil { transition: none; } }
+:root:not([data-liquid="bb"]) :is(.lq-veil, .lq-dock-veil) { display: none; }
+/* In the dock the veil keeps its place in the order (over the glass, under the rim and the icons). */
+.lq-dock-veil { z-index: auto; border-radius: 0; }
+:root[data-liquid="bb"] .ikr-capsule > .ikr-tool,
+:root[data-liquid="bb"] .ikr-fab > svg { position: relative; z-index: 2; }
+
+.lq-lens {
+  position: absolute;
+  z-index: 0;
+  display: block;
+  overflow: hidden;
+  /* Its filtered picture kept to its own box: WebKit otherwise painted a piece of the toolbar's lens at the page's top
+     left corner, beside Back (found 28 Nov; overflow clips the children, not the element's own filter output). */
+  clip-path: inset(0);
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+  /* The copy lays out exactly like the page: undo what a button passes down. */
+  text-align: start;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-indent: 0;
+  text-transform: none;
+  text-shadow: none;
+  white-space: normal;
+  font-weight: 400;
+  font-style: normal;
+  line-height: normal;
+}
+/* The copy is an ordinary block moved by its margins, never positioned or transformed (ui/lens.ts). */
+.lq-clip { position: absolute; inset: 0; overflow: hidden; contain: paint; display: block; }
+.lq-in { position: static; display: block; background: var(--ikr-paper); color: var(--ikr-ink); }
+.lq-tint { position: absolute; z-index: 0; inset: 0; display: block; border-radius: inherit; pointer-events: none; background: var(--lq-tint); }
+.glass:not(.lq-lensed) > .lq-tint { display: none; }
+/* The edge, over everything in the control. */
+.lq-rim { position: absolute; z-index: 3; inset: 0; display: block; border-radius: inherit; pointer-events: none; border-image: var(--lq-rim-24); }
+:root[data-liquid="bb"] :is([data-lq-tone="dark"], .ikr[data-theme="dark"] .glass) > .lq-rim { border-image: var(--lq-rim-24-d); }
+/* Touch: light from the point of contact (the Studio's), under the icons. */
+:root[data-liquid="bb"] :is(.ikr-fab, .ikr-capsule).glass::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at var(--px, 50%) var(--py, 50%), rgba(255, 255, 255, .7), rgba(255, 255, 255, 0) 64%);
+  transition: opacity 380ms ease;
+}
+:root[data-liquid="bb"] :is(.ikr-fab, .ikr-capsule)[data-lq-tone="dark"]::before,
+:root[data-liquid="bb"] .ikr[data-theme="dark"] :is(.ikr-fab, .ikr-capsule)::before {
+  background: radial-gradient(circle at var(--px, 50%) var(--py, 50%), rgba(255, 255, 255, .3), rgba(255, 255, 255, 0) 64%);
+}
+:root[data-liquid="bb"] :is(.ikr-fab, .ikr-capsule).lq-pressed::before { opacity: 1; transition-duration: 70ms; }
+/* The reading line moves on every frame of a scroll: on a layer of its own, it no longer repaints the controls'
+   layer (and the lenses in it) a second time per frame. */
+:root[data-liquid="bb"] .ikr:not([data-lq-orig]) .ikr-progress-fill { will-change: transform; }
+/* Nothing in a copy may paint on a layer of its own (an opacity, a position, a filter): in WebKit, one such
+   layer anywhere in a copy makes the lens's filter paint the copy from that layer down to the glass on every frame
+   (measured 26 Nov… 27 Nov: 17 ms per frame at the top of an article, 520 ms 800 px down, 880 ms at 1,600 px, in
+   desktop WebKit). The same look without the layer: the meta line's bullets at 55% by colour rather than opacity,
+   the "Original" link unpositioned (its invisible tap area is the page's, not the copy's), a disabled button's
+   fade by colour. Appearance's brightness is applied by the lens's own filter (ui/lens.ts), not by dimmed colours
+   and a filter on each picture in the copy. */
+.lq-copy .ikr-meta span + span::before { opacity: 1; background: color-mix(in srgb, currentColor 55%, transparent); }
+.lq-copy .ikr-info a { position: static; }
+.lq-copy .ikr-info a::after { content: none; }
+.lq-copy .ikr-button:disabled { opacity: 1; color: color-mix(in srgb, currentColor 55%, transparent); border-color: color-mix(in srgb, currentColor 30%, transparent); }
+/* The copies' words: generated content (ui/lens.ts), so find in page never lands in the glass. */
+.lq-copy lq-t::before { content: attr(data-t); }
+/* Your highlights on the copies (ui/lens.ts marks the runs): the page's colours. */
+.lq-copy lq-t[data-k~="h"]::before { background-color: #fbecbb; color: #2c2d35; }
+.lq-copy lq-t[data-k~="n"]::before { background-color: #f6df96; color: #2c2d35; }
+.lq-copy lq-t[data-k~="f"]::before { background-color: #f2cd5c; color: #2c2d35; }
+.ikr[data-theme="sepia"] .lq-copy lq-t[data-k~="h"]::before { background-color: #f0da9c; color: #3d3428; }
+.ikr[data-theme="sepia"] .lq-copy lq-t[data-k~="n"]::before { background-color: #e9cf84; color: #3d3428; }
+.ikr[data-theme="sepia"] .lq-copy lq-t[data-k~="f"]::before { background-color: #e4c264; color: #3d3428; }
+.ikr[data-theme="dark"] .lq-copy lq-t[data-k~="h"]::before { background-color: #4d4223; color: #f4efe0; }
+.ikr[data-theme="dark"] .lq-copy lq-t[data-k~="n"]::before { background-color: #5c4f28; color: #f4efe0; }
+.ikr[data-theme="dark"] .lq-copy lq-t[data-k~="f"]::before { background-color: #786530; color: #fff; }
+.lq-fx { position: absolute; width: 0; height: 0; overflow: hidden; }
+/* The lens at rest (the fallback tier): the same material, by the compositor's blur, always under the lens; while
+   the page moves the bend fades out, and back in when it stops. Nothing but an opacity changes at a start or a stop. */
+:root[data-liquid="bb"] .ikr[data-lq-tier="rest"] .glass.lq-lensed { background: var(--lq-tint); -webkit-backdrop-filter: var(--lq-backdrop); backdrop-filter: var(--lq-backdrop); }
+.ikr[data-lq-tier="rest"] :is(.lq-lens, .lq-tint) { transition: opacity 140ms ease; }
+.ikr[data-lq-moving] :is(.lq-lens, .lq-tint) { opacity: 0; transition-duration: 60ms; }
+@media (prefers-reduced-motion: reduce) { .ikr[data-lq-tier="rest"] :is(.lq-lens, .lq-tint) { transition: none; } }
+
+/* ── Menus, Contents, Appearance: text on glass ─────────────────────────── */
+:root[data-liquid="bb"] .glass--strong {
+  background: var(--glass-tint-strong);
+  -webkit-backdrop-filter: var(--lq-backdrop);
+  backdrop-filter: var(--lq-backdrop);
+  box-shadow: var(--lq-shadow), var(--glass-depth-strong);
+  border-image: var(--lq-rim-26);
+}
+:root[data-liquid="bb"] .ikr[data-theme="dark"] .glass--strong { border-image: var(--lq-rim-26-d); }
+:root[data-liquid="bb"] .ikr-contents.glass--strong { border-image: var(--lq-rim-22); }
+:root[data-liquid="bb"] .ikr[data-theme="dark"] .ikr-contents.glass--strong { border-image: var(--lq-rim-22-d); }
+:root[data-liquid="bb"] .ikr-appearance.glass--strong { border-image: var(--lq-rim-34); }
+:root[data-liquid="bb"] .ikr[data-theme="dark"] .ikr-appearance.glass--strong { border-image: var(--lq-rim-34-d); }
+
+/* ── The dock ────────────────────────────────────────────────────────────── */
+/* The same material along its outline; dark wherever the screen behind it is dark (shell.css's rule, mirrored). */
+:root[data-liquid="bb"] .shell-dock-glass {
+  background: var(--lq-tint);
+  -webkit-backdrop-filter: var(--lq-backdrop);
+  backdrop-filter: var(--lq-backdrop);
+}
+:where(:root[data-liquid="bb"][data-theme="dark"]) .shell:where(:not(:has(> .shell-main > :is(.ik, .intel--memo, .intel--today, .intel--saved)))),
+:root[data-liquid="bb"] .shell:where(:has(> .shell-main > .cin)) {
+  --lq-sat: 1.5;
+  --lq-con: .82;
+  --lq-bri: .74;
+  --lq-tint: rgba(28, 32, 44, .3);
+  --lq-backdrop: blur(var(--lq-blur)) saturate(var(--lq-sat)) contrast(var(--lq-con)) brightness(var(--lq-bri));
+  --lq-dock-dark: 1;
+}
+/* 2.1's shadow, hairline and lit rim give way to B+B's contact shadow and edge. */
+:root[data-liquid="bb"] .shell-dock-shadow,
+:root[data-liquid="bb"] .shell-dock-hair { display: none; }
+.lq-dock-contact { fill: none; stroke: rgba(0, 0, 0, .168); stroke-width: 1; }
+.lq-dock-tight { fill: rgba(0, 0, 0, .12); }
+.lq-dock-spread { fill: rgba(0, 0, 0, .048); }
+/* At rest, the edge image round the dock (and round each circle once tucked); between, a plain lit line along the
+   moving outline. */
+.lq-dock-rim { position: absolute; display: block; pointer-events: none; border-image: var(--lq-dock-rim); }
+:root[data-liquid="bb"] .shell:where(:has(> .shell-main > .cin)) .lq-dock-rim,
+:where(:root[data-liquid="bb"][data-theme="dark"]) .shell:where(:not(:has(> .shell-main > :is(.ik, .intel--memo, .intel--today, .intel--saved)))) .lq-dock-rim { border-image: var(--lq-dock-rim-d); }
+.lq-dock-rim.is-whole { inset: 0; opacity: clamp(0, calc(1 - var(--p) * 6), 1); }
+.lq-dock-rim.is-circle { border-image: var(--lq-dock-rim1); opacity: clamp(0, calc(var(--p) * 6 - 5), 1); }
+:root[data-liquid="bb"] .shell:where(:has(> .shell-main > .cin)) .lq-dock-rim.is-circle,
+:where(:root[data-liquid="bb"][data-theme="dark"]) .shell:where(:not(:has(> .shell-main > :is(.ik, .intel--memo, .intel--today, .intel--saved)))) .lq-dock-rim.is-circle { border-image: var(--lq-dock-rim1-d); }
+:root[data-liquid="bb"] .shell-dock-rim { stroke-width: 1.2; opacity: clamp(0, calc(min(var(--p), 1 - var(--p)) * 7), 1); }
+:root[data-liquid="bb"] .shell-rim-hi { stop-color: rgba(255, 255, 255, .9); }
+:root[data-liquid="bb"] .shell-rim-lo { stop-color: rgba(176, 180, 188, .55); }
+:root[data-liquid="bb"] .shell-rim-end { stop-color: rgba(255, 255, 255, .8); }
+
+/* ── Solid controls (preview: the accessibility option Safari can't read from the system) ── */
+/* Every floating layer solid, current glass or new: the same as Reduce Transparency, chosen in the app. */
+:root[data-solid] :is(.glass, .glass.ikr-fab, .glass.ikr-capsule) { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 0 0 1px var(--glass-hairline), var(--glass-depth); border-image: none; }
+:root[data-solid] .shell-dock-glass { background: var(--dock-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-solid] :is(.lq-tint, .lq-lens, .lq-veil, .lq-dock-veil) { display: none; }
+/* Increase Contrast: the new glass turns solid too, with a firmer edge. */
+@media (prefers-contrast: more) {
+  :root[data-liquid="bb"] :is(.glass, .glass.ikr-fab, .glass.ikr-capsule) { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 0 0 1px rgba(0, 0, 0, .35); }
+  :root[data-liquid="bb"] .shell-dock-glass { background: var(--dock-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  :root[data-liquid="bb"] :is(.lq-lens, .lq-tint, .lq-veil, .lq-dock-veil) { display: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-liquid="bb"] :is(.glass, .glass.ikr-fab, .glass.ikr-capsule) { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  :root[data-liquid="bb"] .shell-dock-glass { background: var(--dock-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  :root[data-liquid="bb"] :is(.lq-lens, .lq-tint, .lq-veil, .lq-dock-veil) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-liquid="bb"] :is(.ikr-fab, .ikr-capsule).glass::before { transition: none; }
+}
+@media print { .lq-lens, .lq-tint, .lq-rim, .lq-fx, .pv-glass, .pv-note, .pv-sheet { display: none !important; } }
+
+/* Benchmark only (?bench=none): the reader's controls without any glass, as a baseline. */
+:root[data-bench="none"] .glass { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+
+/* ── The preview's own switch (ui/PreviewGlass.tsx) ─────────────────────── */
+/* Solid and dark, unlike the glass being judged; bottom left, clear of the dock and the reader's controls. */
+.pv-glass {
+  position: fixed;
+  z-index: 320;
+  left: max(12px, env(safe-area-inset-left, 0px));
+  bottom: calc(var(--dock-top) + 10px);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 38px;
+  box-sizing: border-box;
+  padding: 3px;
+  border-radius: 19px;
+  background: #1d2027;
+  color: #fff;
+  font: 600 13px/1 'Inter', system-ui, sans-serif;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .22), 0 0 0 .5px rgba(255, 255, 255, .12) inset;
+  transition: transform 260ms cubic-bezier(.25, .8, .25, 1), opacity 160ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.pv-seg { display: flex; border-radius: 16px; background: rgba(255, 255, 255, .1); }
+.pv-seg button, .pv-copy {
+  min-width: 44px;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  color: rgba(255, 255, 255, .72);
+  font: inherit;
+  touch-action: manipulation;
+}
+.pv-seg button[aria-checked="true"] { background: #fff; color: #14161b; }
+.pv-copy { display: grid; place-items: center; padding: 0; color: #fff; }
+.pv-copy svg { width: 18px; height: 18px; }
+.pv-glass :focus-visible { outline: 2px solid #8fb0ff; outline-offset: 1px; }
+.pv-note {
+  position: fixed;
+  z-index: 321;
+  left: max(12px, env(safe-area-inset-left, 0px));
+  bottom: calc(var(--dock-top) + 56px);
+  max-width: min(320px, calc(100vw - 24px));
+  margin: 0;
+  padding: 10px 13px;
+  border-radius: 12px;
+  background: #1d2027;
+  color: #fff;
+  font: 500 13px/1.35 'Inter', system-ui, sans-serif;
+}
+.pv-sheet {
+  position: fixed;
+  z-index: 450;
+  inset: auto 12px max(12px, env(safe-area-inset-bottom, 0px)) 12px;
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 16px;
+  background: #1d2027;
+  color: #fff;
+  font: 500 14px/1.4 'Inter', system-ui, sans-serif;
+}
+.pv-sheet p { margin: 0; }
+.pv-sheet textarea { height: 40vh; font: 12px/1.4 ui-monospace, Menlo, monospace; border-radius: 10px; }
+.pv-sheet button { justify-self: end; min-height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: #fff; color: #14161b; font: inherit; font-weight: 600; }
+/* In the reader (no dock): beside the foot's controls, and away with them while you read. */
+:root:has(.shell--bare) :is(.pv-glass) { bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + 5px); }
+:root:has(.shell--bare) .pv-note { bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + 52px); }
+:root:has(.ikr[data-immersed]) .pv-glass { transform: translateY(calc(100% + 40px + env(safe-area-inset-bottom, 0px))); }
+/* Wider screens in portrait: beside the dock rather than above it. */
+@media (orientation: portrait) and (min-width: 601px) {
+  .pv-glass { bottom: calc(var(--dock-bottom) + (var(--nav-h) - 38px) / 2); }
+  .pv-note { bottom: calc(var(--dock-top) + 12px); }
+}
+/* Landscape: the dock runs down the left, so the switch goes to the bottom right (left again in the reader). */
+@media (orientation: landscape) {
+  .pv-glass { left: auto; right: max(12px, env(safe-area-inset-right, 0px)); bottom: max(12px, env(safe-area-inset-bottom, 0px)); }
+  .pv-note { left: auto; right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(max(12px, env(safe-area-inset-bottom, 0px)) + 46px); }
+  :root:has(.shell--bare) .pv-glass, :root:has(.shell--bare) .pv-note { right: auto; left: max(16px, env(safe-area-inset-left, 0px)); }
+}
+/* Out of the way of every menu, sheet, panel, selection and dialog. */
+:root:has(:is(.ikr-menu, .ikr-pop, .ikr-frame.is-overlay, .ikr-selbar:not([hidden]), dialog[open], .shell-more-menu, .modal-backdrop, .ds-scrim, .reset-overlay, .practice-overlay)) :is(.pv-glass, .pv-note) {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) { .pv-glass { transition: none; } }

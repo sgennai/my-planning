@@ -11,12 +11,17 @@
 // Its glass (Navigation 2.1, styles/glass.css) is drawn along an outline rather than as a box: a layer of tint
 // and blur clipped to it, the shadow under it and the lit rim over it drawn from the same outline, so the dock
 // and its two circles are the same material however far between them it is.
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { IconSun, IconMoon, IconCog, IconExit, IconAlert, IconEllipsis, IconSearch } from './icons';
 import { NAV, type AppPage } from './nav';
 import { DockContext, type DockApi, type DockMode } from './dock';
 import { dockOutline, morphDriver, type DockShape } from './dock-morph';
 import { noteFrames } from './glass';
+import { LEGIBILITY, PREVIEW, getLook, isSolid, rimImage, setSolid, subscribe } from './liquid';
+import { noteMorph } from './preview-perf';
+import { PreviewGlass } from './PreviewGlass';
+import { useDockLegibility } from './useDockLegibility';
+import { setSurface, surfaceOf } from './systemSurface';
 import type { UserProfile } from '../storage/types';
 
 function formatLastSynced(at: Date | null): string {
@@ -61,6 +66,12 @@ export function AppShell({
   const glassRef = useRef<HTMLSpanElement | null>(null);
   const capsRef = useRef<HTMLDivElement | null>(null);
   const svgId = useId().replace(/:/g, '');
+  // Navigation 2.2 preview: which glass (Current, or Liquid Glass B+B), and the solid-controls option.
+  const bb = useSyncExternalStore(subscribe, getLook) === 'bb' && PREVIEW;
+  const solid = useSyncExternalStore(subscribe, isSolid);
+  const circleRims = useRef<(HTMLSpanElement | null)[]>([]);
+  const veilRef = useRef<HTMLSpanElement | null>(null);
+  const mainRef = useRef<HTMLElement | null>(null);
 
   // What the section on screen asks of the dock (ui/dock.ts), and whether it is tucked away.
   const [mode, setMode] = useState<DockMode | null>(null);
@@ -87,6 +98,8 @@ export function AppShell({
       const d = dockOutline(shape, p);
       glass.style.clipPath = `path('${d}')`;
       glass.style.setProperty('-webkit-clip-path', `path('${d}')`);
+      // The legibility veil (preview, Liquid Glass B+B) is cut to the same outline.
+      if (veilRef.current) { veilRef.current.style.clipPath = `path('${d}')`; veilRef.current.style.setProperty('-webkit-clip-path', `path('${d}')`); }
       for (const o of outlines) o.setAttribute('d', d);
       dock.style.setProperty('--p', p.toFixed(3));
     };
@@ -114,15 +127,52 @@ export function AppShell({
         b.style.left = `${(vertical ? across : at) - r1}px`;
         b.style.top = `${(vertical ? at : across) - r1}px`;
       });
+      // Liquid Glass B+B (preview): the edge round the dock at rest, and round each circle once tucked.
+      if (PREVIEW) {
+        const r0 = shape.r0;
+        circleRims.current.forEach((el, i) => {
+          if (!el || !shape) return;
+          const at = i ? shape.end : shape.start;
+          Object.assign(el.style, { left: `${(vertical ? across : at) - r1}px`, top: `${(vertical ? at : across) - r1}px`, width: `${2 * r1}px`, height: `${2 * r1}px` });
+        });
+        for (const [v, r, tone] of [['--lq-dock-rim', r0, 'light'], ['--lq-dock-rim-d', r0, 'dark'], ['--lq-dock-rim1', r1, 'light'], ['--lq-dock-rim1-d', r1, 'dark']] as const) {
+          void rimImage(r, tone).then(css => dock.style.setProperty(v, css));
+        }
+      }
       driver.redraw();
     };
-    const driver = morphDriver(apply, noteFrames);
+    const driver = morphDriver(apply, ms => { noteFrames(ms); noteMorph(ms); });
     morph.current = driver;
     const sizes = new ResizeObserver(measure);
     sizes.observe(nav);
     measure();
     return () => { sizes.disconnect(); driver.stop(); morph.current = null; };
-  }, [bare, morphing]);
+  }, [bare, morphing, bb]);
+  // The system area beside the page (the status bar on an iPhone or iPad) takes the colour of the section's surface
+  // (preview, ui/systemSurface.ts): read from the section's own root, again whenever it is replaced or restyled (a
+  // sub-view of Intelligence) and when the theme changes. An open article says its own (ArticleReader).
+  useLayoutEffect(() => {
+    if (!PREVIEW) return;
+    const main = mainRef.current;
+    if (!main) return;
+    let frame = 0;
+    const read = () => { frame = 0; setSurface('section', surfaceOf(main.firstElementChild ?? main)); };
+    const soon = () => { if (!frame) frame = requestAnimationFrame(read); };
+    const roots = new MutationObserver(soon);
+    const look = new MutationObserver(() => { watch(); soon(); });
+    const watch = () => {
+      roots.disconnect();
+      roots.observe(main, { attributes: true, attributeFilter: ['class'] });
+      if (main.firstElementChild) roots.observe(main.firstElementChild, { attributes: true, attributeFilter: ['class', 'data-theme'] });
+    };
+    look.observe(main, { childList: true });
+    watch();
+    read();
+    return () => { roots.disconnect(); look.disconnect(); cancelAnimationFrame(frame); };
+  }, [appPage, theme, bare]);
+
+  // Liquid Glass B+B (preview): each icon legible over whatever passes behind the dock (ui/useDockLegibility.ts).
+  useDockLegibility({ on: bb && !bare && LEGIBILITY && !solid, dock: dockRef, nav: navRef, caps: capsRef, glass: glassRef, veil: veilRef, tucked: isTucked, context: `${appPage}|${theme}` });
   useEffect(() => {
     morph.current?.to(isTucked ? 1 : 0, window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   }, [isTucked, bare]);
@@ -161,14 +211,15 @@ export function AppShell({
   if (bare) {
     return (
       <div className="shell shell--bare">
-        <DockContext.Provider value={api}><main className="shell-main">{children}</main></DockContext.Provider>
+        <DockContext.Provider value={api}><main className="shell-main" ref={mainRef}>{children}</main></DockContext.Provider>
+        {PREVIEW && <PreviewGlass />}
       </div>
     );
   }
 
   return (
     <div className="shell">
-      <DockContext.Provider value={api}><main className="shell-main">{children}</main></DockContext.Provider>
+      <DockContext.Provider value={api}><main className="shell-main" ref={mainRef}>{children}</main></DockContext.Provider>
 
       {/* Takes the tap that closes the menu, so it doesn't also tick a tile. */}
       {moreOpen && <div className="shell-more-scrim" onClick={() => setMoreOpen(false)} />}
@@ -178,6 +229,8 @@ export function AppShell({
         <svg className="shell-dock-edge" aria-hidden focusable="false">
           <defs>
             <filter id={`${svgId}-soft`} x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9" /></filter>
+            {bb && <filter id={`${svgId}-tight`} x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation=".75" /></filter>}
+            {bb && <filter id={`${svgId}-spread`} x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6" /></filter>}
             <mask id={`${svgId}-out`} maskUnits="userSpaceOnUse" x="-40" y="-40" width="2000" height="2000">
               <rect x="-40" y="-40" width="2000" height="2000" fill="white" />
               <path data-outline="" fill="black" />
@@ -188,13 +241,22 @@ export function AppShell({
               <stop offset="1" className="shell-rim-end" />
             </linearGradient>
           </defs>
-          <g mask={`url(#${svgId}-out)`}><path data-outline="" className="shell-dock-shadow" transform="translate(0 7)" filter={`url(#${svgId}-soft)`} /></g>
+          <g mask={`url(#${svgId}-out)`}>
+            <path data-outline="" className="shell-dock-shadow" transform="translate(0 7)" filter={`url(#${svgId}-soft)`} />
+            {/* Liquid Glass B+B (preview): a contact shadow instead: a faint spread, a tight shadow, a contact line. */}
+            {bb && <path data-outline="" className="lq-dock-spread" transform="translate(0 3)" filter={`url(#${svgId}-spread)`} />}
+            {bb && <path data-outline="" className="lq-dock-tight" transform="translate(0 .5)" filter={`url(#${svgId}-tight)`} />}
+            {bb && <path data-outline="" className="lq-dock-contact" />}
+          </g>
         </svg>
         <span className="shell-dock-glass" ref={glassRef} aria-hidden />
+        {bb && <span className="lq-dock-veil" ref={veilRef} aria-hidden />}
         <svg className="shell-dock-edge shell-dock-edge--over" aria-hidden focusable="false" viewBox="0 0 1 1">
           <path data-outline="" className="shell-dock-hair" />
           <path data-outline="" className="shell-dock-rim" stroke={`url(#${svgId}-rim)`} />
         </svg>
+        {bb && <span className="lq-dock-rim is-whole" aria-hidden />}
+        {bb && retracting && [0, 1].map(i => <span key={i} className="lq-dock-rim is-circle" aria-hidden ref={el => { circleRims.current[i] = el; }} />)}
 
         {/* Tucked away (Intake › Articles, scrolled down): the section, which brings the dock back, and search,
             each on one of the two circles, where the dock's first and last controls were. */}
@@ -265,6 +327,12 @@ export function AppShell({
               <button type="button" role="menuitemcheckbox" aria-checked={isDark} onClick={closingMore(onToggleTheme)}>
                 {isDark ? <IconMoon /> : <IconSun />}<span>Dark theme</span>
               </button>
+              {PREVIEW && (
+                <button type="button" role="menuitemcheckbox" aria-checked={solid} onClick={closingMore(() => setSolid(!solid))}>
+                  <svg viewBox="0 0 24 24" aria-hidden><rect x="4.5" y="4.5" width="15" height="15" rx="4" fill="none" stroke="currentColor" strokeWidth="1.75" /><path d="M12 4.5h3.5a4 4 0 0 1 4 4v7a4 4 0 0 1-4 4H12z" fill="currentColor" /></svg>
+                  <span>Solid controls<small>Preview: glass without transparency</small></span>
+                </button>
+              )}
               <button type="button" role="menuitem" onClick={closingMore(onOpenSettings)}>
                 <IconCog /><span>Settings</span>
               </button>
@@ -280,6 +348,7 @@ export function AppShell({
           )}
         </nav>
       </div>
+      {PREVIEW && <PreviewGlass />}
     </div>
   );
 }

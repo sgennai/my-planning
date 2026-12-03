@@ -7,6 +7,7 @@
 export const HL = 'ikr-hl';
 export const HL_NOTED = 'ikr-hl-noted';
 export const HL_FLASH = 'ikr-hl-flash';
+export type HighlightNames = typeof HL | typeof HL_NOTED | typeof HL_FLASH;
 const SPAN = 'ikr-hl';
 const SKIP = '.ikr-img-missing, .ikr-whole';
 
@@ -31,6 +32,7 @@ const highlight = () => new (globalThis as unknown as { Highlight: new () => Hl 
  * highlight stayed gold until something else redrew its lines. A Highlight's own clear and add redraw them.
  */
 function show(reg: Registry, name: string, ranges: Range[]): void {
+  for (const w of watchers) w(name as HighlightNames, ranges);
   let h = reg.get(name);
   if (!ranges.length) {
     if (h) { h.clear(); reg.delete(name); }
@@ -39,6 +41,16 @@ function show(reg: Registry, name: string, ranges: Range[]): void {
   if (!h) { h = highlight(); reg.set(name, h); }
   h.clear();
   for (const r of ranges) h.add(r);
+}
+
+// The Liquid Glass preview's lens (ui/lens.ts) draws your highlights on its copies of the article too.
+type Watcher = (name: HighlightNames, ranges: Range[]) => void;
+const watchers = new Set<Watcher>();
+export function onHighlights(w: Watcher): () => void {
+  watchers.add(w);
+  const reg = registry();
+  for (const name of [HL, HL_NOTED, HL_FLASH] as HighlightNames[]) { const h = reg?.get(name); if (h) w(name, [...h]); }
+  return () => { watchers.delete(w); };
 }
 
 /** Whether this browser draws highlights itself. */

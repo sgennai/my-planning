@@ -224,7 +224,8 @@ export function App() {
 
   const syncOnce = useCallback(async () => {
     const { syncUrl, syncSecret } = live.current()?.calendars || {};
-    if (!syncUrl || !syncSecret) return;
+    // The Navigation 2.2 preview never syncs, whatever is typed in Settings: it is a separate, disposable copy.
+    if (!syncUrl || !syncSecret || import.meta.env.VITE_PREVIEW) return;
     try {
       const { pulledIds: changedEntities, error: syncErr } = await syncData(syncUrl, syncSecret);
 

@@ -2,11 +2,28 @@ import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
+// Navigation 2.2 preview (VITE_PREVIEW): its own name and icon, so an installed preview can't be mistaken for
+// ROUTINE. A build without the flag is unchanged.
+const PREVIEW = !!process.env.VITE_PREVIEW
+const previewHtml = {
+  name: 'preview-identity',
+  transformIndexHtml(html: string) {
+    if (!PREVIEW) return html
+    return html
+      .replace('<title>My Planning</title>', '<title>ROUTINE · Glass Preview</title>')
+      .replace('content="My Planning"', 'content="Glass Preview"')
+      .replace('/apple-touch-icon.png?v=2', '/preview-touch-icon.png?v=1')
+      .replace('/favicon-64.png', '/preview-favicon.png')
+      .replace('<meta charset="UTF-8" />', '<meta charset="UTF-8" />\n  <meta name="robots" content="noindex, nofollow" />')
+  },
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   base: '/',
   plugins: [
     react(),
+    previewHtml,
     VitePWA({
       registerType: 'autoUpdate',
       workbox: {
@@ -32,8 +49,8 @@ export default defineConfig({
       },
       includeAssets: ['favicon.svg', 'favicon-64.png', 'icon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'My Planning',
-        short_name: 'My Planning',
+        name: PREVIEW ? 'ROUTINE Glass Preview' : 'My Planning',
+        short_name: PREVIEW ? 'Glass Preview' : 'My Planning',
         description: 'Daily routine and portfolio dashboard',
         // Opens as a standalone app from the iPad Home Screen.
         display: 'standalone',
@@ -43,7 +60,10 @@ export default defineConfig({
         scope: '/',
         background_color: '#F5F6F8',
         theme_color: '#F5F6F8',
-        icons: [
+        icons: PREVIEW ? [
+          { src: 'preview-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'preview-512.png', sizes: '512x512', type: 'image/png' },
+        ] : [
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
           { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
           // Android adaptive icons crop to a circle; the artwork has enough
