@@ -4,9 +4,12 @@ import { pad } from '../ui/helpers';
 import { isSameDay } from '../helpers/calendar-utils';
 import { startOfDay, startOfWeek, addDays, toMinutes, formatDateShort, makeOverrideKey } from '../helpers/calendar-utils';
 
-export function RoutineItemPopover({ context, routine, overrides, onClose, onUpdateItem, onDeleteItem, onSetOverride, categoryStyles }: any) {
-  const CATS = categoryStyles || CATEGORY_STYLES;
-  const item = routine.find((r: any) => r.id === context.itemId);
+// The item's popover, or a note that it is gone (removed while the popover was open). Two components, so the
+// popover's hooks always run in full (CQ-01).
+interface PopoverProps { context: { itemId: string; date: string }; routine: { id: string }[]; onClose: () => void; [k: string]: unknown }
+export function RoutineItemPopover(props: PopoverProps) {
+  const { context, routine, onClose } = props;
+  const item = routine.find(r => r.id === context.itemId);
   if (!item) {
     return (
       <div className="modal-backdrop" onClick={onClose}>
@@ -17,6 +20,11 @@ export function RoutineItemPopover({ context, routine, overrides, onClose, onUpd
       </div>
     );
   }
+  return <ItemPopover {...props} item={item} />;
+}
+
+function ItemPopover({ context, item, overrides, onClose, onUpdateItem, onDeleteItem, onSetOverride, categoryStyles }: any) {
+  const CATS = categoryStyles || CATEGORY_STYLES;
 
   const date = new Date(context.date);
   const overrideKey = makeOverrideKey(item.id, date);
