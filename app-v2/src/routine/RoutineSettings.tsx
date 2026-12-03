@@ -8,7 +8,8 @@
 // Changing any of this only rewrites the activity definition. Completion
 // records are keyed by activity id and date and live in the progress log, so
 // history survives every edit here — including archiving.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { holdLeave } from '../ui/leave-guard';
 import type {
   RoutineActivity, RoutineCategory, RoutineChild, RoutineLink, RoutineStatus, RoutineSurface, Weekday,
 } from './model';
@@ -596,6 +597,14 @@ export function RoutineSettings({ activities, onSave, onClose }: Props) {
       && !window.confirm(`Discard your changes to "${draft.title.trim() || 'this activity'}"?`)) return;
     then();
   };
+  // The dock too (DS-01): on the iPad this sheet sits in the page, so the dock beside it can leave Routine.
+  useEffect(() => holdLeave(() => {
+    let leave = false;
+    leaveEditor(() => { leave = true; });
+    return leave;
+    // leaveEditor reads only the draft and the activity as opened.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [draft, opened]);
 
   const visible = useMemo(
     () => [...activities]

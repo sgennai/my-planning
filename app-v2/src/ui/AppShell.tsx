@@ -22,6 +22,7 @@ import { noteMorph } from './preview-perf';
 import { PreviewGlass } from './PreviewGlass';
 import { useDockLegibility } from './useDockLegibility';
 import { setSurface, surfaceOf } from './systemSurface';
+import { mayLeave } from './leave-guard';
 import type { UserProfile } from '../storage/types';
 
 function formatLastSynced(at: Date | null): string {
@@ -58,6 +59,8 @@ export function AppShell({
   syncError, lastSyncedAt, onRetrySync, children,
 }: Props) {
   const isDark = theme === 'dark';
+  // To another section, once the section on screen agrees (an unsaved edit asks first: ui/leave-guard.ts).
+  const go = (page: AppPage) => { if (page === appPage || mayLeave()) onNavigate(page); };
   const [moreOpen, setMoreOpen] = useState(false);
   const moreRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -277,7 +280,7 @@ export function AppShell({
               type="button"
               className={`shell-nav-item${phoneMore ? ' shell-nav-fold' : ''}${appPage === page ? ' on' : ''}`}
               data-label={label}
-              onClick={closingMore(() => onNavigate(page))}
+              onClick={closingMore(() => go(page))}
               aria-current={appPage === page ? 'page' : undefined}
             >
               <Icon />
@@ -318,7 +321,7 @@ export function AppShell({
                   role="menuitem"
                   className={`shell-more-fold${appPage === page ? ' on' : ''}`}
                   aria-current={appPage === page ? 'page' : undefined}
-                  onClick={closingMore(() => onNavigate(page))}
+                  onClick={closingMore(() => go(page))}
                 >
                   <Icon /><span>{label}</span>
                 </button>
