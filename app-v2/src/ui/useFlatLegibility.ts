@@ -88,7 +88,7 @@ export function useFlatLegibility({ on, root, scroller, controls }: Options) {
     };
     sc.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', soon);
-    // A change of paper or theme, or the controls sliding away and back: asked now, and again once a slide (260 ms)
+    // A change of paper or theme, or the controls sliding away and back: asked now, and again once a slide (280 ms)
     // has ended, since mid-slide they are not where they will rest.
     let landed = 0;
     const changes = new MutationObserver(() => { soon(); window.clearTimeout(landed); landed = window.setTimeout(soon, 340); });

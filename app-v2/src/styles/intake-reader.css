@@ -49,9 +49,11 @@
   --ikr-band: calc(var(--ikr-top-gap) + 48px);
   --ikr-bottom-gap: max(16px, env(safe-area-inset-bottom, 0px));
   --ikr-clear: calc(var(--ikr-bottom-gap) + 48px + 16px);
-  /* The controls' slide out of the way and back: quick to answer, settling gently. */
-  --ikr-slide: 260ms;
-  --ikr-slide-ease: cubic-bezier(.25, .8, .25, 1);
+  /* The controls' slide out of the way and back: under way at once, but gently, so the motion is seen (about half
+     way at 95 ms), then settling (was 260 ms on .25,.8,.25,1, most of it over in 60 ms). A reversal turns it round
+     from wherever it is. */
+  --ikr-slide: 280ms;
+  --ikr-slide-ease: cubic-bezier(.35, .08, .2, 1);
   /* Their glass (glass.css): clear for the controls, stronger where there is text to read (the menu, its
      export layer more, Contents, Appearance), toned per reading theme. */
   --glass-tint: rgba(255, 255, 255, .62);
