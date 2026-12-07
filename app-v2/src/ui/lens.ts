@@ -27,6 +27,7 @@
 import { BB, HEALTH, LEGIBILITY, SLIDE_FOLLOW, bezelOf, colourMatrix, displacementOf, noteMapFailure, type Tone } from './liquid';
 import { HL, HL_FLASH, HL_NOTED, onHighlights, type HighlightNames } from '../intake/highlights';
 import { legible, lumOfRgb, veilFor, type Choice } from './legibility';
+import { parseColour } from './systemSurface';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 const XLINK = 'http://www.w3.org/1999/xlink';
@@ -99,17 +100,13 @@ function glassOver(L: number, tone: Tone): number {
   const tv = (0.2126 * t[0] + 0.7152 * t[1] + 0.0722 * t[2]) / 255;
   return lin(((1 - t[3]) * v + t[3] * tv) * 255);
 }
-/** A CSS colour's brightness (linear light). */
+/** A CSS colour's brightness (linear light), in any form the browser gives: hex, rgb(), and color(srgb …) or
+ *  color(srgb-linear …), which is how a dimmed paper comes back (LG-02: read as white, it gave dark icons on a dark
+ *  paper). Unreadable: white, as before. */
 function cssLum(colour: string): number {
-  const c = colour.trim();
-  const h = c.match(/^#([\da-f]{3}|[\da-f]{6})$/i);
-  if (h) {
-    const x = h[1].length === 3 ? h[1].split('').map(d => d + d).join('') : h[1];
-    return 0.2126 * lin(parseInt(x.slice(0, 2), 16)) + 0.7152 * lin(parseInt(x.slice(2, 4), 16)) + 0.0722 * lin(parseInt(x.slice(4, 6), 16));
-  }
-  const m = c.match(/rgba?\(([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)/);
-  if (!m) return 1;
-  return 0.2126 * lin(+m[1]) + 0.7152 * lin(+m[2]) + 0.0722 * lin(+m[3]);
+  const c = parseColour(colour);
+  if (!c) return 1;
+  return 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
 }
 
 interface Ctl {
@@ -177,7 +174,7 @@ export class ReaderLens {
   private settleTone = 0;
   private inkDark = 0.026;
   private inkLight = 0.92;
-  /** Until when the controls are sliding (their 260 ms transition), so each frame follows them. */
+  /** Until when the controls are sliding (their 280 ms transition, --ikr-slide), so each frame follows them. */
   private slideUntil = 0;
   private slideFrame = 0;
   private onSlideEnd = (e: TransitionEvent) => {

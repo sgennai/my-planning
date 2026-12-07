@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TARGET, VEIL_MAX, contrast, glassOver, legible, lin, lumOfRgb, over, toSrgb, veilFor, veilL, veilUnder } from './legibility';
+import { parseColour } from './systemSurface';
 
 /** The background a veil of strength a leaves over glass of brightness L (laid over in sRGB). */
 const veiled = (L: number, a: number, tone: 'light' | 'dark') => lin(((1 - a) * toSrgb(L) + a * toSrgb(veilL(tone))) * 255);
@@ -47,5 +48,25 @@ describe('local legibility: each icon at 3:1 or better', () => {
     expect(v).toBeGreaterThan(0);
     expect(contrast(over(pill.L, pill.a, over(veilL('light'), v, glass)), indigo)).toBeGreaterThanOrEqual(4.8);
     expect(veilUnder(glassOver(0.95, 'light'), indigo, 'light', 4.8, pill)).toBe(0);
+  });
+});
+
+describe('LG-02: a dimmed paper as the browser reports it', () => {
+  // Dimmed, a paper's colour is computed in a colour space (Night at 50% in WebKit): read as white before, so the
+  // icons over it went dark on dark.
+  it.each([
+    ['color(srgb-linear 0.003722 0.006859 0.016041)'],
+    ['color(srgb 0.06 0.08 0.13)'],
+    ['color(srgb 0.06 0.08 0.13 / 0.98)'],
+  ])('%s reads dark, so the icons go light', colour => {
+    const c = parseColour(colour)!;
+    expect(c).not.toBeNull();
+    const L = lumOfRgb(c[0], c[1], c[2]);
+    expect(L).toBeLessThan(0.02);
+    expect(legible({ min: glassOver(L, 'dark'), max: glassOver(L, 'dark') }, { dark: INK, light: LIGHT }, 'dark').ink).toBe('light');
+  });
+  it('a light paper in a colour space still reads light', () => {
+    const c = parseColour('color(srgb-linear 0.87 0.84 0.74)')!;
+    expect(lumOfRgb(c[0], c[1], c[2])).toBeGreaterThan(0.6);
   });
 });

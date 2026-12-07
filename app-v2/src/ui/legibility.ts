@@ -11,6 +11,7 @@
 // picture's 24 × 16 grid); the dock asks at most every 120 ms while something scrolls, from what the page is made of
 // under each icon (background colours, text and its size, pictures), since no page can read the pixels behind it.
 import { BB, type Tone } from './liquid';
+import { parseColour } from './systemSurface';
 
 /** WCAG relative luminance of an sRGB channel (0–255), and back. */
 export const lin = (v: number) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
@@ -108,13 +109,8 @@ export function veilUnder(glass: number, ink: number, tone: Tone, target: number
 }
 
 // ── What lies under a point of the page, from the DOM (for surfaces with no picture of the page behind them) ──
+// Colours as the browser gives them, color(srgb-linear …) included (a dimmed paper: LG-02): ui/systemSurface.ts.
 type Rgba = [number, number, number, number];
-function parseColour(c: string): Rgba | null {
-  const m = c.match(/rgba?\(([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)(?:[ ,/]+([\d.]+%?))?/);
-  if (!m) return null;
-  const a = m[4] === undefined ? 1 : m[4].endsWith('%') ? parseFloat(m[4]) / 100 : parseFloat(m[4]);
-  return [+m[1], +m[2], +m[3], a];
-}
 /** The solid colour behind an element: its own background, else its ancestors', composited, down to the page. */
 function backdropOf(el: Element | null, canvas: number): number {
   const layers: Rgba[] = [];
