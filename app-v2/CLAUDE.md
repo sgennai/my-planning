@@ -1244,6 +1244,36 @@ with sync off (a build whose sync address is dead, `127.0.0.1:9`) or pointed at 
 made-up fixtures (Intake: the fixture library, ids 990001–990012). Opening, scrolling or closing a real
 article saves its place: on production, read-only checks only, and no test record is ever added there.
 
+### QA operating model
+
+Set on 7 Dec 2026 (Navigation 2.2 final stabilization), for every workstream after it:
+
+- **Engineering owns QA.** Anything a script can check is automated, kept as a harness beside the
+  workstream's report (`SUPPORTING FILES/navigation-harnesses/…`), and rerun at every gate. Device
+  findings become regression checks before they are called fixed.
+- **Realistic, isolated conditions.** Production-equivalent builds served locally, made-up fixture
+  libraries, throwaway storage (the standard above). Compare against the production baseline and the
+  last accepted build, never against memory.
+- **Motion and transient states are tested, not just end states.** Animations, sheets, rotations and
+  reflows are checked frame by frame from the trigger (geometry per frame, video where useful). A
+  final screenshot alone never proves an opening or a transition.
+- **Pixels, not declared styles**, for contrast and legibility: measure what is drawn (icon on and
+  off, the pixels that change), across every paper, brightness, tier, photo and control state.
+- **Networks fail in more ways than offline.** Check hanging requests (Wi-Fi without Internet),
+  DNS failures, slow, a server down, Google down, service-worker updates and cache mismatches, cold
+  launches. Desktop engines differ from iOS here: Playwright's WebKit never lets the service worker
+  answer a navigation, so offline launches are checked in Chromium, and in WebKit through a proxy that
+  holds outside requests.
+- **One consolidated stabilization cycle per release**, then one gate: every affected suite, no
+  weakened assertion, each failure classed as a production-baseline defect, a defect introduced by the
+  work, or a test limitation; performance compared with the previous candidate and the accepted build.
+- **Device checks only where indispensable**: what no desktop engine can show (iOS's own menus,
+  Safari's real backdrop, the device's performance, an installed app's launch). One short focused
+  session, about 10 minutes, on a production-equivalent isolated build; report only failures. No new
+  labs or dashboards for validation.
+- **Never present desktop simulation as device verification.** Say which engine and which emulation
+  every result comes from.
+
 ### Testing responsive layouts
 
 Chrome cannot resize its window below the display, so media queries cannot be tested by
