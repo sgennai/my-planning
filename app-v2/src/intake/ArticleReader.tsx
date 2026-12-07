@@ -74,6 +74,8 @@ type View =
 
 /** A scroll this soon after a drag, the wheel, a scroll key or the scrollbar is yours (momentum included). */
 const YOURS_MS = 3000;
+/** The layout still this long after its last change (a rotation's sizes and safe areas, the panel's fold): settled. */
+const SETTLE_MS = 350;
 const SCROLL_KEYS = new Set([' ', 'PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'Home', 'End']);
 /** The first draw waits this long at most for Literata, so the text isn't laid out twice. */
 const FONT_WAIT_MS = 1200;
@@ -231,12 +233,22 @@ export function ArticleReader({ article, reading, content, onBack, onPersist, fe
 
   /** Where reading happens: just under the bar. */
   const line = () => (scrollRef.current?.getBoundingClientRect().top ?? 0) + (chromeRef.current?.offsetHeight ?? 0) + 12;
-  const measure = useCallback(() => {
+  // While the page reflows (a rotation, its safe areas arriving frames later, the panel folding, a window resized),
+  // your place is held, never re-read: a half-laid-out frame must not become your place, nor be saved. Until the
+  // layout has been still for SETTLE_MS; your own touch, wheel or key ends it at once.
+  const settleUntil = useRef(0);
+  const settleFrom = useRef(0);
+  const settling = () => settleUntil.current > 0 && !pressing.current && inputAt.current <= settleFrom.current;
+  /** The progress line, and your place when it moved (`moved`): by your hand, or a jump you asked for. The reader's
+   *  own putting back never re-reads it, so its rounding can't creep into your place turn after turn. */
+  const measure = useCallback((moved = false) => {
     const sc = scrollRef.current, body = bodyRef.current;
     if (!sc || !body) return;
     const p = sc.scrollTop < 4 ? null : placeAt(body, line(), hint.current);
-    place.current = p;
-    if (p) hint.current = p.block;
+    if (moved && !settling()) {
+      place.current = p;
+      if (p) hint.current = p.block;
+    }
     const progress = progressOf(body, sc.getBoundingClientRect().bottom);
     if (fillRef.current) fillRef.current.style.transform = `scaleX(${progress})`;
     if (touched.current) furthest.current = Math.max(furthest.current, progress);
@@ -310,6 +322,7 @@ export function ArticleReader({ article, reading, content, onBack, onPersist, fe
     const sc = scrollRef.current;
     if (!sc) return;
     let frame = 0;
+    let moved = false;
     let dragged = false;
     const onInput = () => { inputAt.current = Date.now(); };
     // A touch is yours once it moves (a tap on a button scrolls nothing), and its momentum after it.
@@ -327,23 +340,44 @@ export function ArticleReader({ article, reading, content, onBack, onPersist, fe
     const watch = watchScroll(sc, { onDirection: d => setHidden(d === 'hide'), held: () => held.current || BENCH_HOLD });
     const onScroll = () => {
       if (restoring.current && (ownTop.current === null || Math.abs(sc.scrollTop - ownTop.current) > 2)) restoring.current = null;
-      const mine = pressing.current || Date.now() - inputAt.current < YOURS_MS;
+      // While the page settles, its moves are the reader's or the browser's, not yours; nor is the reader's own
+      // putting back (it lands where `ownTop` says).
+      const ours = ownTop.current !== null && Math.abs(sc.scrollTop - ownTop.current) <= 1;
+      const mine = !settling() && (pressing.current || Date.now() - inputAt.current < YOURS_MS);
+      if (!settling() && !ours) moved = true;
       if (mine) {
         touched.current = true;
         yourScrollAt.current = Date.now();
         window.clearTimeout(rest.current);
         rest.current = window.setTimeout(save, REST_MS);
       }
-      if (!frame) frame = requestAnimationFrame(() => { frame = 0; measure(); });
+      if (!frame) frame = requestAnimationFrame(() => { frame = 0; const m = moved; moved = false; measure(m); });
     };
-    // Whatever reflows the text while you aren't scrolling puts your place back.
-    const sizes = new ResizeObserver(() => {
-      if (pressing.current || Date.now() - yourScrollAt.current < 150) return;
+    // Whatever reflows the text while you aren't scrolling puts your place back, and keeps it there frame by frame
+    // until the layout is still (settling, above).
+    let settleFrame = 0;
+    const keep = () => {
+      settleFrame = 0;
+      if (!settling()) { settleUntil.current = 0; return; }
       hold();
-      measure();
-    });
+      if (performance.now() < settleUntil.current) settleFrame = requestAnimationFrame(keep);
+      else { settleUntil.current = 0; hold(); measure(); }
+    };
+    const settle = () => {
+      if (pressing.current || Date.now() - yourScrollAt.current < 150) return;
+      if (!settleUntil.current) settleFrom.current = Date.now();
+      settleUntil.current = performance.now() + SETTLE_MS;
+      hold();
+      if (!settleFrame) settleFrame = requestAnimationFrame(keep);
+    };
+    // Border boxes: a padding that follows the safe areas changes nothing else.
+    const sizes = new ResizeObserver(settle);
     sizes.observe(sc);
-    for (const el of sc.children) sizes.observe(el);
+    for (const el of sc.children) sizes.observe(el, { box: 'border-box' });
+    const vv = window.visualViewport;
+    window.addEventListener('resize', settle);
+    window.addEventListener('orientationchange', settle);
+    vv?.addEventListener('resize', settle);
     const onHide = () => { if (document.visibilityState === 'hidden') save(); };
     sc.addEventListener('scroll', onScroll, { passive: true });
     sc.addEventListener('wheel', onInput, { passive: true });
@@ -357,8 +391,13 @@ export function ArticleReader({ article, reading, content, onBack, onPersist, fe
     window.addEventListener('pagehide', save);
     return () => {
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(settleFrame);
+      settleUntil.current = 0;
       watch.stop();
       sizes.disconnect();
+      window.removeEventListener('resize', settle);
+      window.removeEventListener('orientationchange', settle);
+      vv?.removeEventListener('resize', settle);
       sc.removeEventListener('scroll', onScroll);
       sc.removeEventListener('wheel', onInput);
       sc.removeEventListener('touchstart', onDown);
@@ -398,13 +437,13 @@ export function ArticleReader({ article, reading, content, onBack, onPersist, fe
     inputAt.current = 0;
     restoring.current = null;
     sc.scrollTop += r.top - (line() + Math.min(sc.clientHeight * 0.18, 140));
-    measure();
+    measure(true);
     // In the article's opening the reading line would sit above its first block, which the reader takes for
     // "the top" (and a reflow would put it back there): the passage's block goes to the line instead.
     const block = range.startContainer.parentElement?.closest('[data-b]');
     if (!place.current && block) {
       sc.scrollTop += block.getBoundingClientRect().top - line();
-      measure();
+      measure(true);
     }
     ownTop.current = sc.scrollTop;
     markQuiet(sc);
@@ -550,7 +589,7 @@ export function ArticleReader({ article, reading, content, onBack, onPersist, fe
     restoring.current = null;
     sc.scrollTop += h.getBoundingClientRect().top - line();
     markQuiet(sc);
-    measure();
+    measure(true);
     window.clearTimeout(rest.current);
     rest.current = window.setTimeout(save, REST_MS);
     h.setAttribute('tabindex', '-1');
