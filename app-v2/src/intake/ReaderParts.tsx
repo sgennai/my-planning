@@ -127,7 +127,9 @@ export function PictureViewer({ pic, onClose }: { pic: Viewing; onClose: () => v
 function useFocusIn(box: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
-    box.current?.querySelector<HTMLElement>('button, input, a[href]')?.focus();
+    // Without scrolling: a sheet still below the screen as it starts to rise would be scrolled into view, and the
+    // reader with it (the Appearance sheet's first frame at the top of the screen).
+    box.current?.querySelector<HTMLElement>('button, input, a[href]')?.focus({ preventScroll: true });
     return () => { if (before?.isConnected) before.focus({ preventScroll: true }); };
   }, [box]);
 }
