@@ -317,6 +317,25 @@ export interface SyncResult {
 // overwritten on next online sync — correct for a personal single-user app.
 export const NEEDS_INITIAL_PULL_KEY = 'my-planning-needs-initial-pull';
 
+/** How long a sync request waits for an answer, then for its body. */
+export const ANSWER_MS = 20_000;
+export const BODY_MS = 120_000;
+
+/**
+ * A sync request that can't hang. On a network that neither answers nor fails (Wi-Fi without Internet, a captive
+ * portal) a plain fetch waited for minutes, and with it the first launch of a device with nothing stored yet, and
+ * every later sync, which joins the one still running, edits included. No answer within ANSWER_MS, or the body not in
+ * within BODY_MS more, and it fails as an offline request does: the changes stay to be sent next time.
+ */
+export function fetchWithin(url: string, init: RequestInit = {}): Promise<Response> {
+  const stop = new AbortController();
+  let timer = setTimeout(() => stop.abort(), ANSWER_MS);
+  return fetch(url, { ...init, signal: stop.signal }).then(
+    res => { clearTimeout(timer); timer = setTimeout(() => stop.abort(), BODY_MS); return res; },
+    e => { clearTimeout(timer); throw e; },
+  );
+}
+
 export async function pullAndReplaceFromWorker(
   syncUrl: string,
   secret: string
@@ -325,7 +344,7 @@ export async function pullAndReplaceFromWorker(
   const normalizedUrl = syncUrl.replace(/\/+$/, '');
   const db = await initDB();
   try {
-    const res = await fetch(`${normalizedUrl}/sync/pull?since=1970-01-01T00:00:00.000Z`, {
+    const res = await fetchWithin(`${normalizedUrl}/sync/pull?since=1970-01-01T00:00:00.000Z`, {
       headers: { 'X-Sync-Secret': secret }
     });
     if (!res.ok) throw new Error(`Pull failed: ${res.statusText}`);
@@ -413,7 +432,7 @@ export async function syncData(syncUrl: string, secret: string): Promise<SyncRes
     // Pull first, so a change made elsewhere is seen before this device's
     // copy goes up: pushing first let a device that had not caught up
     // overwrite the other's newer work.
-    const pullRes = await fetch(`${normalizedUrl}/sync/pull?since=${encodeURIComponent(since)}`, {
+    const pullRes = await fetchWithin(`${normalizedUrl}/sync/pull?since=${encodeURIComponent(since)}`, {
       headers: { 'X-Sync-Secret': secret }
     });
     if (!pullRes.ok) throw new Error(`Pull failed: ${pullRes.statusText}`);
@@ -507,7 +526,7 @@ export async function syncData(syncUrl: string, secret: string): Promise<SyncRes
 
     // Push what is still this device's newest.
     if (dirty.size > 0) {
-      const pushRes = await fetch(`${normalizedUrl}/sync/push`, {
+      const pushRes = await fetchWithin(`${normalizedUrl}/sync/push`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Sync-Secret': secret },
         body: JSON.stringify([...dirty.values()])
