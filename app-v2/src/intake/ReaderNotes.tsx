@@ -3,10 +3,11 @@
 // - a small bar by the words you select, once the selection is still (a finger has let go and the handles
 //   rest; a mouse let go; Shift and the arrows paused): Highlight, Add note, Save to Takeaways. Its words are
 //   taken as you made it, before the bar is touched (a tap there can clear the selection on iOS first), and
-//   nothing is highlighted until you choose. It sits below the words on a touch screen (where iOS keeps its
-//   own menu above them), above them with a mouse, on the other side when there is no room, and at the
-//   foot of the reading area when neither has room. The browser's own selection is untouched: its handles,
-//   its Copy and Share, scrolling.
+//   nothing is highlighted until you choose. On a touch screen iOS shows its own menu (Copy, Translate…) beside
+//   the words, above or below them as it chooses, which a page can't know or move: the bar keeps clear of it
+//   and of the handles, at the foot of the reading area, or under the top controls when the words are down
+//   there. With a mouse it sits above the words, below them when there is no room, at the foot when neither
+//   has. The browser's own selection is untouched: its handles, its Copy and Share, scrolling.
 // - a tap on the words of a highlight: the same bar for it (its note, Takeaways, Remove, which asks first);
 // - a small editor for a note (yours, plain text; what you were writing kept on this device until you save
 //   or discard it), or for the insight to save beside a takeaway;
@@ -63,6 +64,10 @@ const STILL_MS = 250;
 const LINGER_MS = 700;
 
 const coarse = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+/** Room iOS's selection handles take beyond the words (the knob and its gap), and its own menu (its height and gap),
+ *  on either side of them: the bar stays out of both. */
+const HANDLE_PX = 28;
+const NATIVE_MENU_PX = 56;
 
 /** The heading a passage sits under, if the article has headings. */
 function headingBefore(root: Element, range: Range): string | null {
@@ -205,20 +210,35 @@ export function useReaderNotes(o: Options) {
     let bottom0 = box.bottom - 8;
     const pill = document.querySelector('.shell-nav')?.getBoundingClientRect();
     if (pill && pill.height && pill.top < bottom0 && pill.bottom > box.top && pill.left < box.right && pill.right > box.left) bottom0 = Math.min(bottom0, pill.top - 8);
+    // The foot's own controls, when in view, stay clear too.
+    const foot = document.querySelector('.ikr-bottom')?.getBoundingClientRect();
+    if (foot && foot.height && foot.top < bottom0 && foot.bottom > box.top) bottom0 = Math.min(bottom0, foot.top - 8);
     const first = rects[0], last = rects[rects.length - 1];
     if (last.bottom < top0 || first.top > bottom0) { el.hidden = true; return; }
     el.style.visibility = 'hidden';
     el.hidden = false;
     const w = el.offsetWidth, h = el.offsetHeight;
-    const touch = coarse();
-    const below = last.bottom + (touch ? 30 : 10);
-    const above = first.top - h - (touch ? 14 : 10);
-    const fitsBelow = below + h <= bottom0 && last.bottom >= top0;
-    const fitsAbove = above >= top0 && first.top <= bottom0;
-    const side = touch ? (fitsBelow ? 'below' : fitsAbove ? 'above' : 'foot') : (fitsAbove ? 'above' : fitsBelow ? 'below' : 'foot');
-    const top = side === 'below' ? below : side === 'above' ? above : bottom0 - h;
-    const line = side === 'above' ? first : last;
-    const left = Math.min(Math.max((line.left + line.right) / 2 - w / 2, box.left + 8), box.right - 8 - w);
+    let side: string, top: number, left: number;
+    if (coarse()) {
+      // Clear of the words, their handles and iOS's menu on either side of them: the foot, or the top when the
+      // words are down there; when they fill the screen, the end farther from them.
+      const busyTop = Math.min(...rects.map(r => r.top)) - HANDLE_PX - NATIVE_MENU_PX;
+      const busyBottom = Math.max(...rects.map(r => r.bottom)) + HANDLE_PX + NATIVE_MENU_PX;
+      const footTop = bottom0 - h, headTop = top0;
+      side = footTop >= busyBottom ? 'foot' : headTop + h <= busyTop ? 'head' : busyTop - top0 > bottom0 - busyBottom ? 'head' : 'foot';
+      top = side === 'head' ? headTop : footTop;
+      left = box.left + (box.width - w) / 2;
+    } else {
+      const below = last.bottom + 10;
+      const above = first.top - h - 10;
+      const fitsBelow = below + h <= bottom0 && last.bottom >= top0;
+      const fitsAbove = above >= top0 && first.top <= bottom0;
+      side = fitsAbove ? 'above' : fitsBelow ? 'below' : 'foot';
+      top = side === 'below' ? below : side === 'above' ? above : bottom0 - h;
+      const line = side === 'above' ? first : last;
+      left = (line.left + line.right) / 2 - w / 2;
+    }
+    left = Math.min(Math.max(left, box.left + 8), box.right - 8 - w);
     const s = stage.getBoundingClientRect();
     el.style.left = `${Math.round(left - s.left)}px`;
     el.style.top = `${Math.round(top - s.top)}px`;
@@ -232,9 +252,14 @@ export function useReaderNotes(o: Options) {
     if (!shown || !sc) return;
     let frame = 0;
     const later = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; place(); }); };
+    // The controls coming or going (they slide): placed again once they have landed, clear of them.
+    let landed = 0;
+    const controls = new MutationObserver(() => { later(); window.clearTimeout(landed); landed = window.setTimeout(later, 320); });
+    const root = sc.closest('.ikr');
+    if (root) controls.observe(root, { attributes: true, attributeFilter: ['data-immersed'] });
     sc.addEventListener('scroll', later, { passive: true });
     window.addEventListener('resize', later);
-    return () => { cancelAnimationFrame(frame); sc.removeEventListener('scroll', later); window.removeEventListener('resize', later); };
+    return () => { cancelAnimationFrame(frame); window.clearTimeout(landed); controls.disconnect(); sc.removeEventListener('scroll', later); window.removeEventListener('resize', later); };
   }, [shown, place, scrollRef]);
   // A selection made with the keys: the bar takes the focus, so it can be reached.
   useEffect(() => {
