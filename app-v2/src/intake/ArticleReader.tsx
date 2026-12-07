@@ -370,8 +370,23 @@ export function ArticleReader({ article, reading, content, onBack, onPersist, fe
       hold();
       if (!settleFrame) settleFrame = requestAnimationFrame(keep);
     };
-    // Border boxes: a padding that follows the safe areas changes nothing else.
-    const sizes = new ResizeObserver(settle);
+    // Only a change of width reflows the text around your place (a rotation, its safe areas, the panel's fold, a
+    // window resized): that settles, as above. A height alone (a picture or the typeface arriving) puts your place back
+    // once, so a scroll that is no touch, wheel or key (VoiceOver's, Find's) still moves it while pictures arrive.
+    // Border boxes: a padding that follows the safe areas changes nothing else; its content's width tells.
+    const widths = new WeakMap<Element, number>();
+    const sizes = new ResizeObserver(entries => {
+      let reflow = false;
+      for (const e of entries) {
+        const w = Math.round(e.contentRect.width);
+        if (widths.has(e.target) && widths.get(e.target) !== w) reflow = true;
+        widths.set(e.target, w);
+      }
+      if (reflow || settling()) { settle(); return; }
+      if (pressing.current || Date.now() - yourScrollAt.current < 150) return;
+      hold();
+      measure();
+    });
     sizes.observe(sc);
     for (const el of sc.children) sizes.observe(el, { box: 'border-box' });
     const vv = window.visualViewport;
