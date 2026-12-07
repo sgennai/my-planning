@@ -210,9 +210,12 @@ export function useReaderNotes(o: Options) {
     let bottom0 = box.bottom - 8;
     const pill = document.querySelector('.shell-nav')?.getBoundingClientRect();
     if (pill && pill.height && pill.top < bottom0 && pill.bottom > box.top && pill.left < box.right && pill.right > box.left) bottom0 = Math.min(bottom0, pill.top - 8);
-    // The foot's own controls, when in view, stay clear too.
-    const foot = document.querySelector('.ikr-bottom')?.getBoundingClientRect();
+    // The foot's own controls, when in view, stay clear too; and, with them away, the home indicator's band (their
+    // resting gap from the bottom, the safe area's inset at least).
+    const footEl = document.querySelector<HTMLElement>('.ikr-bottom');
+    const foot = footEl?.getBoundingClientRect();
     if (foot && foot.height && foot.top < bottom0 && foot.bottom > box.top) bottom0 = Math.min(bottom0, foot.top - 8);
+    if (footEl) bottom0 = Math.min(bottom0, box.bottom - (parseFloat(getComputedStyle(footEl).bottom) || 0) - 8);
     const first = rects[0], last = rects[rects.length - 1];
     if (last.bottom < top0 || first.top > bottom0) { el.hidden = true; return; }
     el.style.visibility = 'hidden';
