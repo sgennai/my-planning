@@ -24,8 +24,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <!-- The typefaces never hold the page: as print they are fetched without blocking anything, and src/main.tsx turns
        them on once they are in. A plain stylesheet here held the whole app on a white screen for as long as a network
-       that neither answers nor fails (Wi-Fi without Internet) took to give up. -->
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" media="print" data-fonts />
+       that neither answers nor fails (Wi-Fi without Internet) took to give up. Fetched with CORS, so that the service
+       worker keeps a readable copy: an opaque one would be refused to any CORS request for the same address. -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" media="print" crossorigin data-fonts />
   <!-- CSS extracted to src/index.css -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>

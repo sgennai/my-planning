@@ -46,14 +46,15 @@ export default defineConfig({
             },
           },
           // The typefaces, kept for a launch without a network: their stylesheet answered from here at once and
-          // refreshed behind (index.html no longer waits for it), the font files kept once fetched.
+          // refreshed behind (index.html no longer waits for it), the font files kept once fetched. Both come with
+          // CORS, and only readable answers are kept: an opaque one can't serve a CORS request for the same address.
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/,
             handler: 'StaleWhileRevalidate',
             options: {
               cacheName: 'routine-fonts-css',
               expiration: { maxEntries: 4 },
-              cacheableResponse: { statuses: [0, 200] },
+              cacheableResponse: { statuses: [200] },
             },
           },
           {
@@ -62,7 +63,7 @@ export default defineConfig({
             options: {
               cacheName: 'routine-fonts',
               expiration: { maxEntries: 30, maxAgeSeconds: 60 * 60 * 24 * 365 },
-              cacheableResponse: { statuses: [0, 200] },
+              cacheableResponse: { statuses: [200] },
             },
           },
         ],
