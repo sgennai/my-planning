@@ -123,6 +123,30 @@ colour; everything else is neutral.
   icons keep 3:1 and the current name 4.5:1 even where a dark control passes under it.
   Solid under `prefers-reduced-transparency` or without backdrop-filter. Headless WebKit
   doesn't draw backdrop blur in screenshots; Chromium does (use it for pictures of the glass).
+- **Navigation 2.2: Liquid Glass B+B Edge B2 and the Adaptive Status Bar** (released 8 Dec 2026: commit
+  4499e22, Pages deployment 3366ba81; the material approved 28 Nov, accepted on the iPhone 3 and 8 Dec). The
+  approved material replaces 2.1's on every glass surface (`html[data-liquid="bb"]`, `styles/liquid-bb.css`),
+  with values frozen in `ui/liquid.ts` (`BB`: blur 7; light white .24, saturate 1.7, contrast .78, brightness
+  1.12; dark rgb(28,32,44) .3, 1.5, .82, .74; refraction .45; the Edge B2 rim drawn once per radius as a 9-slice
+  image). The reader's floating controls carry a lens (`ui/lens.ts`, `ui/useReaderLens.ts`, `ui/LensLayers.tsx`):
+  a copy of the page under each control, bent by an SVG displacement map, following the controls' slide frame by
+  frame (`--ikr-slide: 280ms`, `cubic-bezier(.35,.08,.2,1)`). Icons take their ink from what is under them
+  (`ui/legibility.ts`, `useDockLegibility`, `useFlatLegibility`), colours read with `systemSurface`'s reader
+  (it reads `color(srgb …)` and `color(srgb-linear …)`, which a dimmed paper produces). Slow devices: three slow
+  reading sessions of the last five (p95 over 34 ms) put the lens at rest for 21 days (`ui/reader-frames.ts`,
+  hint `my-planning-lens`; `?lens=auto` forgets it); no SVG filters on elements, or a lens map that fails to
+  decode, gives the flat material. 2.1's low-cost glass (`ui/glass.ts`) still applies to the dock.
+  **Adaptive Status Bar** (`ui/systemSurface.ts`): the only writer of `theme-color`. Components say what their
+  surface is (`setSurface`); an open article's paper as seen (dimming included) wins over the section's surface.
+  iOS 26 and later read a 12 px fixed strip that paints nothing; older iOS and desktop browsers read one meta;
+  the root background matches. The status-bar key stays `default`: sharp content behind the status bar is not
+  available to a Home Screen web app on iOS 27. Everything preview-only (the Current/New chip, Solid controls,
+  the measurements, `?bench` `?edge` `?legibility` `?slide` `?hold`, the preview's name and icons) is behind
+  `VITE_PREVIEW`, never set on Pages. The final stabilization (7–8 Dec) added: the reading place held through
+  rotations and reflows (a width change starts a 350 ms settle during which the place is held, never re-read or
+  saved; a height-only change re-places once), the selection bar kept clear of iOS's own menu on touch, the
+  Appearance sheet focused without scrolling, the typefaces loaded without blocking the page and kept by the
+  service worker, and sync requests given up after 20 s without an answer (`fetchWithin`, `storage/db.ts`).
 - **Nothing under the dock.** Every control must stay clear of the floating dock, sheets
   included: the Routine settings sheet and timer (`.cin > .ds-scrim`) shrink to the frame
   `.cin` leaves them and scroll inside, and on a phone they sit between the status bar and
@@ -1135,6 +1159,14 @@ reader) and Phase 3 (Active Reading: highlights, notes, Save to Takeaways) are b
   (DS-01 in `../SUPPORTING FILES/routine-future-improvements.md`). Phase C's browser checks
   (`c21-checks` 55, `like-sync` 12, `paper-contrast`, recordings) are kept in
   `../SUPPORTING FILES/navigation-harnesses/navigation-2-1-phase-c/`.
+- **Navigation 2.2, accepted limitations (8 Dec, released with them):** the lens can sit up to 1 px off for one
+  frame as the controls slide in (LG-01; the L4/L5 checks keep their 0.5 px tolerance and report every miss);
+  RP-01, RP-03, RC-01 and the lint clean-up deferred; OF-03 (offer Reload when the local database never opens)
+  approved in principle, not built; offline checked on a device only in Airplane mode, every other network
+  failure in desktop emulation (OF-04); never validated on a physical iPad (DV-01, risk accepted); DQ-01
+  (Highlight, Note, Takeaway) left to the Unified Design System. All in
+  `../SUPPORTING FILES/routine-future-improvements.md`; the release record is
+  `../SUPPORTING FILES/navigation-2-2-deployment-2026-12-08.md`.
 
 ## Plan calendar integration
 
@@ -1167,6 +1199,12 @@ overwritten and re-running it cannot duplicate. **Migrations are non-destructive
 ## Deployment
 
 - **Host:** Cloudflare Pages. Base path `/` (`vite.config.ts`). PWA via `vite-plugin-pwa`.
+- **Current release and rollback:** Navigation 2.2, commit 4499e22 (local tag `nav22-release-3366ba81`), Pages
+  deployment 3366ba81, 8 Dec 2026. Roll back from the dashboard: Workers & Pages → my-planning → Deployments →
+  e9deaede (2.1, local tag `nav21-production-e9deaede`) → Rollback to this deployment. Devices take it as a
+  deploy (open, wait a few seconds, reopen). No data step: 2.2 writes nothing new to the server, and 2.1 ignores
+  its device-local lens hint and font caches. A dashboard rollback doesn't move `origin/rebuild-app-v2-substrate`:
+  the next push deploys whatever is there.
 - **Auth:** `functions/_middleware.ts` (Pages Function) in front of everything but the icons
   and manifest. Runtime env vars `BASIC_AUTH_USER` / `BASIC_AUTH_PASS` (dashboard, never in
   source). A page load without a session gets the gate's own sign-in page (no Basic challenge
