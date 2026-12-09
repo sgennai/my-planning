@@ -307,6 +307,12 @@ export async function importDataBlob(file: File): Promise<any> {
 export interface SyncResult {
   pulledIds: { id: string; storeName: string }[];
   error: Error | null;
+  /**
+   * Whether changes this device held when the sync began are still not on the server (one saved while it ran
+   * goes with the next). Left out when it can't be said: sync not set up, or a fresh device whose first pull
+   * failed (what it holds is replaced by that pull, not sent).
+   */
+  unsent?: boolean;
 }
 
 // Set on a fresh device (empty IndexedDB) when the initial pull from the Worker
@@ -382,6 +388,18 @@ export async function pullAndReplaceFromWorker(
 export const SYNC_CURSOR_KEY = 'my-planning-sync-cursor';
 const SYNC_TIME_KEY = 'my-planning-sync-time';
 
+/**
+ * When this device last synced with the server in both directions (or took a fresh device's first full pull),
+ * as `syncData` records it; null when it never has, or the record is unreadable. Loading and saving on this
+ * device never set it, so it is the only time the app may call "last synced".
+ */
+export function lastSuccessfulSync(): Date | null {
+  let stored: string | null = null;
+  try { stored = localStorage.getItem(SYNC_TIME_KEY); } catch { /* storage blocked: unknown */ }
+  const at = stored ? new Date(stored) : null;
+  return at && !Number.isNaN(at.getTime()) ? at : null;
+}
+
 const ACTIVITY_LIST_ID = 'routineActivities';
 
 /** One millisecond later than an ISO time: a merged record has to beat both sides. */
@@ -401,7 +419,7 @@ export async function syncData(syncUrl: string, secret: string): Promise<SyncRes
     if (!ok) return { pulledIds: [], error };
     localStorage.removeItem(NEEDS_INITIAL_PULL_KEY);
     localStorage.setItem(SYNC_TIME_KEY, new Date().toISOString());
-    return { pulledIds: [{ id: 'initial', storeName: STORES.SINGLETONS }], error: null };
+    return { pulledIds: [{ id: 'initial', storeName: STORES.SINGLETONS }], error: null, unsent: false };
   }
 
   const normalizedUrl = syncUrl.replace(/\/+$/, '');
@@ -537,11 +555,11 @@ export async function syncData(syncUrl: string, secret: string): Promise<SyncRes
     // Both directions succeeded: record where this device stands.
     localStorage.setItem(SYNC_TIME_KEY, mark);
     if (typeof pullData.cursor === 'string') localStorage.setItem(SYNC_CURSOR_KEY, pullData.cursor);
-    return { pulledIds: changedEntities, error: null };
+    return { pulledIds: changedEntities, error: null, unsent: false };
   } catch (e) {
     // Fail silently (offline or server error). Changes remain dirty for next sync.
     console.warn('Sync failed silently (will retry next time):', e);
-    return { pulledIds: [], error: e as Error };
+    return { pulledIds: [], error: e as Error, unsent: dirty.size > 0 };
   }
 }
 

@@ -7,7 +7,7 @@ import { PracticeScreen } from './practice/PracticeScreen';
 import { CalendarScreen } from './calendar/CalendarScreen';
 import { ModuleDashboard } from './modules/ModuleDashboard';
 import { CreateScreen } from './create/CreateScreen';
-import { loadData, saveData, syncData, pullAndReplaceFromWorker, NEEDS_INITIAL_PULL_KEY } from './storage/db';
+import { loadData, saveData, syncData, pullAndReplaceFromWorker, lastSuccessfulSync, NEEDS_INITIAL_PULL_KEY } from './storage/db';
 import { createLiveData } from './storage/live';
 import { DEFAULT_MODULES } from './modules/seed-modules';
 import { AppShell } from './ui/AppShell';
@@ -112,8 +112,12 @@ export function App() {
   const [fileId, setFileId] = useState(null);
   const [data, setData] = useState(null);
   const [saving, setSaving] = useState(false);
-  const [lastSyncedAt, setLastSyncedAt] = useState(null);
+  // When a sync last went both ways, as storage/db.ts records it: loading or saving here never moves it.
+  const [lastSyncedAt, setLastSyncedAt] = useState(() => lastSuccessfulSync());
   const [syncError, setSyncError] = useState(null);
+  // Whether a sync is running, and whether changes saved here are not yet on the server (null: not known yet).
+  const [syncBusy, setSyncBusy] = useState(false);
+  const [unsent, setUnsent] = useState(null);
   // Routine is the default landing page.
   const [appPage, setAppPage] = useState('routine');
   const [pendingCalAction, setPendingCalAction] = useState(null);
@@ -148,7 +152,6 @@ export function App() {
       const existing = await loadData();
       if (existing) {
         const { data: migrated, migrated: didMigrate } = migrate(existing);
-        setLastSyncedAt(new Date());
         if (didMigrate) { migrated.lastModified = new Date().toISOString(); needsSave = true; }
         resolvedData = migrated;
       } else {
@@ -186,7 +189,8 @@ export function App() {
           resolvedData = makeDefaultData();
           needsSave = true;
         }
-        setLastSyncedAt(new Date());
+        // Set only when the first pull above went through.
+        setLastSyncedAt(lastSuccessfulSync());
       }
 
       // Fill empty calendar fields from build-time env vars (VITE_SYNC_URL, VITE_SYNC_SECRET,
@@ -227,14 +231,15 @@ export function App() {
     // The Navigation 2.2 preview never syncs, whatever is typed in Settings: it is a separate, disposable copy.
     if (!syncUrl || !syncSecret || import.meta.env.VITE_PREVIEW) return;
     try {
-      const { pulledIds: changedEntities, error: syncErr } = await syncData(syncUrl, syncSecret);
+      const { pulledIds: changedEntities, error: syncErr, unsent: left } = await syncData(syncUrl, syncSecret);
+      setUnsent(left ?? null);
 
       if (syncErr) {
         setSyncError(syncErr);
         return;
       }
       setSyncError(null);
-      setLastSyncedAt(new Date());
+      setLastSyncedAt(lastSuccessfulSync());
 
       if ((changedEntities.length > 0 || live.behind()) && await live.refresh() && changedEntities.length > 0) {
         // Only show notice if the user is actively editing a text field right now
@@ -277,6 +282,7 @@ export function App() {
       return syncing.current;
     }
     syncing.current = (async () => {
+      setSyncBusy(true);
       try {
         do {
           syncAgain.current = false;
@@ -284,6 +290,7 @@ export function App() {
         } while (syncAgain.current);
       } finally {
         syncing.current = null;
+        setSyncBusy(false);
       }
     })();
     return syncing.current;
@@ -337,7 +344,8 @@ export function App() {
     setRemoteConflicts([]);
     try {
       await live.edit(nextData); // shown at once, saved in order
-      setLastSyncedAt(new Date());
+      // Saved on this device; on the server only once a sync has sent it.
+      setUnsent(true);
 
       // Debounce push
       clearTimeout(pendingSync.current);
@@ -468,6 +476,8 @@ export function App() {
         onOpenSettings={openSettings}
         onSignOut={handleSignOut}
         syncError={syncError}
+        syncing={syncBusy}
+        unsent={unsent}
         lastSyncedAt={lastSyncedAt}
         onRetrySync={() => runBackgroundSync()}
       >

@@ -24,16 +24,7 @@ import { useDockLegibility } from './useDockLegibility';
 import { setSurface, surfaceOf } from './systemSurface';
 import { mayLeave } from './leave-guard';
 import type { UserProfile } from '../storage/types';
-
-function formatLastSynced(at: Date | null): string {
-  if (!at) return 'never synced';
-  const mins = Math.floor((Date.now() - at.getTime()) / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
-  const hhmm = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
-  if (at.toDateString() === new Date().toDateString()) return `today ${hhmm}`;
-  return `${at.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} ${hhmm}`;
-}
+import { describeSyncProblem } from './sync-status';
 
 interface ShellData {
   userProfile?: UserProfile;
@@ -49,6 +40,11 @@ interface Props {
   onOpenSettings: () => void;
   onSignOut: () => void;
   syncError?: Error | null;
+  /** A sync is running (a retry included). */
+  syncing?: boolean;
+  /** Changes saved on this device not yet on the server; null when not known. */
+  unsent?: boolean | null;
+  /** When a sync last went both ways (storage/db.ts `lastSuccessfulSync`); null when unknown. */
   lastSyncedAt: Date | null;
   onRetrySync: () => void;
   children: ReactNode;
@@ -56,7 +52,7 @@ interface Props {
 
 export function AppShell({
   appPage, onNavigate, theme, onToggleTheme, onOpenSettings, onSignOut,
-  syncError, lastSyncedAt, onRetrySync, children,
+  syncError, syncing = false, unsent = null, lastSyncedAt, onRetrySync, children,
 }: Props) {
   const isDark = theme === 'dark';
   // To another section, once the section on screen agrees (an unsaved edit asks first: ui/leave-guard.ts).
@@ -341,11 +337,14 @@ export function AppShell({
               <button type="button" role="menuitem" onClick={closingMore(onSignOut)}>
                 <IconExit /><span>Sign out</span>
               </button>
-              {syncError && (
-                <button type="button" role="menuitem" className="is-alert" onClick={closingMore(onRetrySync)}>
-                  <IconAlert /><span>Retry sync<small>Last synced {formatLastSynced(lastSyncedAt)}</small></span>
-                </button>
-              )}
+              {syncError && (() => {
+                const problem = describeSyncProblem({ error: syncError, online: navigator.onLine, syncing, unsent, lastSyncedAt });
+                return (
+                  <button type="button" role="menuitem" className="is-alert" onClick={closingMore(onRetrySync)}>
+                    <IconAlert /><span>{problem.title}{problem.lines.map(line => <small key={line}>{line}</small>)}</span>
+                  </button>
+                );
+              })()}
             </div>
           )}
         </nav>

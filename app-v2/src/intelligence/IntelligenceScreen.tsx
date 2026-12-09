@@ -254,7 +254,11 @@ export function IntelligenceScreen({ data, onPersist, onOpenArticle }: Props) {
   // Each feed's expected runs and what became of them (feed health).
   const health = useMemo(() => {
     const out: Partial<Record<FeedId, Run[]>> = {};
-    for (const f of FEEDS) out[f.id] = runsOf(f.id, states[f.id]?.editions ?? [], conformance[f.id]?.flags, now);
+    for (const f of FEEDS) {
+      // Judged as of the folder's last listing from this device, not of now (schedule.ts).
+      const listed = states[f.id]?.refreshedAt;
+      out[f.id] = runsOf(f.id, states[f.id]?.editions ?? [], conformance[f.id]?.flags, now, undefined, listed ? Date.parse(listed) : null);
+    }
     return out;
   }, [states, conformance, now]);
   const savedFiles = useMemo(() => new Set(saved.map(s => s.driveFileId)), [saved]);
@@ -688,6 +692,7 @@ export function IntelligenceScreen({ data, onPersist, onOpenArticle }: Props) {
         reading={reading}
         loading={!Object.keys(refreshed).length}
         checked={id => !!refreshed[id]}
+        onRetry={refresh}
         today={today}
         now={now}
         health={health}

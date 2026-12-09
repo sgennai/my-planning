@@ -670,6 +670,13 @@ account's Drive (`feeds.ts` holds the folder IDs; Today reads them in that order
   Today ends with the Publishing panel (each feed's run today) and raises an alert for a run late,
   missing or incomplete in the last 3 days; the feed's status line too; Feed status lists 14 days
   of runs and how to recover a missed edition. Screen tests pin the clock (`vi.setSystemTime`).
+  **An absence is judged as of the folder's last listing from this device** (`FeedState.refreshedAt`,
+  passed to `runsOf` as `checkedAt`), never as of now: a run due since then, or only waited for then
+  and late by now, is `unchecked` ("Unknown · not checked with Drive since it was due"), never late or
+  missing, and raises no alert. Offline, or Drive not answering, says nothing about publishing. Today
+  says why it couldn't ask Drive ("You're offline…", "Couldn't reach Google Drive…", with or without
+  editions on this device, Try again) and a feed with nothing here reads "Not on this device", not "No
+  edition yet" (reliability hotfix, audit O9/U14).
 - **Search** (`search.ts`, `SearchView.tsx`): the header's magnifier opens a Search view (view
   `search`, not a tab) over every edition on the device (the whole archive, as each device
   downloads them all): titles, topics, section titles, full text; every word must appear, case
@@ -1253,6 +1260,14 @@ overwritten and re-running it cannot duplicate. **Migrations are non-destructive
   visible (a Home Screen app returning from another app does not always fire `focus`), and
   2 s after an edit. Going hidden sends an edit still waiting for those 2 s. One sync runs at a
   time: other triggers join it, and an edit made meanwhile queues one more.
+- **Sync status** (reliability hotfix, audit O1/U24): "Last synced" is only ever `lastSuccessfulSync()`
+  (`storage/db.ts`), the time `syncData` records after a pull and a push both went through (or a fresh
+  device's first full pull); loading, saving, a failed or half-done sync never move it, and a device with
+  no record says "Last sync unknown". `syncData` also returns `unsent` (changes held when it began still
+  not on the server; left out when it can't be said). While a sync is failing, More's "Retry sync" item
+  says why (`You're offline` / `Sync server unreachable` / `Sync server error`), whether changes wait
+  (`Changes not yet sent` / `No changes waiting`) and the last sync, and "Syncing…" while one runs
+  (`ui/sync-status.ts`). Nothing claims another device has anything.
 - **Sync Worker** (`../sync-worker`, deployed by hand with `npx wrangler deploy`): schema
   changes go in `sync-worker/migrations/` and are applied to D1 (`wrangler d1 execute
   my-planning-db --remote --file …`) **before** the Worker that uses them, and the app before

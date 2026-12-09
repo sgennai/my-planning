@@ -18,7 +18,8 @@ let files: (typeof CHALLENGE_FILE)[];
 let texts: Record<string, string | null>;
 /** The other feeds' folders, empty unless a test fills them. */
 let otherFeeds: Record<string, (typeof CHALLENGE_FILE)[]>;
-let mode: 'ok' | 'not-configured';
+/** Drive as the server sees it, or the device offline (fetch fails before any answer). */
+let mode: 'ok' | 'not-configured' | 'unavailable' | 'offline';
 let phone = false;
 let portrait = false;
 let confirmAnswer = true;
@@ -31,6 +32,10 @@ vi.stubGlobal('matchMedia', (query: string) => ({
 vi.stubGlobal('confirm', vi.fn(() => confirmAnswer));
 Element.prototype.scrollTo = function scrollTo() {};
 vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+  if (mode === 'offline') throw new TypeError('Failed to fetch');
+  if (mode === 'unavailable') {
+    return Response.json({ error: { code: 'google', message: 'Google Drive: backend error' } }, { status: 503 });
+  }
   if (mode === 'not-configured') {
     return Response.json({ error: { code: 'not-configured', message: 'Google Drive is not connected yet.' } }, { status: 503 });
   }
@@ -1341,5 +1346,78 @@ describe('imported editions are the archive, never unread (INT-34)', () => {
     fireEvent.click(within(editionIndex()).getByRole('button', { name: /Mon 2 Nov/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Mark edition as read' }));
     expect(within(editionIndex()).getByText('No unread editions.')).toBeInTheDocument();
+  });
+});
+
+describe("Today when Google Drive can't be asked (O9): it says why, and blames nothing on publishing", () => {
+  // Monday 2 November, 13:00 in Paris: the Sales brief is late and the Engagement brief missing, if Drive says so.
+  beforeEach(() => { vi.setSystemTime(new Date('2026-11-02T12:00:00Z')); });
+  const status = () => screen.getAllByRole('status').map(s => s.textContent);
+  const feedsGroup = () => screen.getByRole('group', { name: 'Your three feeds' });
+
+  it('offline with nothing on this device: offline, no edition here, Try again; no missed publication', async () => {
+    mode = 'offline';
+    render(<App />);
+    expect(await screen.findByText("You're offline, and this device has no editions yet.")).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(status().join(' ')).not.toMatch(/didn't publish/);
+    expect(within(feedsGroup()).getAllByText('Not on this device')).toHaveLength(3);
+    expect(screen.getByRole('heading', { level: 2, name: 'Not on this device' })).toBeInTheDocument();
+    const publishing = screen.getByRole('region', { name: 'Publishing' });
+    expect(within(publishing).getAllByText('Unknown · not checked with Drive since it was due')).toHaveLength(3);
+  });
+
+  it('offline with editions kept here: offline, showing them; what Drive said before still stands', async () => {
+    const first = render(<App />);
+    expect(await screen.findByText("2 briefings didn't publish as scheduled.")).toBeInTheDocument();
+    first.unmount();
+    _closeLibrary();
+    mode = 'offline';
+    render(<App />);
+    expect(await screen.findByText("You're offline. Showing the editions on this device.")).toBeInTheDocument();
+    expect(within(feedsGroup()).getByText('Agent Sprawl: Who Owns the Bots?')).toBeInTheDocument();
+    // Verified at 12:00 by the listing made online, so still said: the device holds that listing's time.
+    expect(screen.getByText("2 briefings didn't publish as scheduled.")).toBeInTheDocument();
+  });
+
+  it('a run due after the last listing is not known, offline', async () => {
+    vi.setSystemTime(new Date('2026-11-02T06:00:00Z'));
+    const first = render(<App />);
+    await screen.findByRole('heading', { level: 2, name: 'Agent Sprawl: Who Owns the Bots?' });
+    first.unmount();
+    _closeLibrary();
+    vi.setSystemTime(new Date('2026-11-02T12:00:00Z'));
+    mode = 'offline';
+    render(<App />);
+    expect(await screen.findByText("You're offline. Showing the editions on this device.")).toBeInTheDocument();
+    expect(status().join(' ')).not.toMatch(/didn't publish/);
+  });
+
+  it('Google Drive not answering: said as such, as an alert; no missed publication', async () => {
+    mode = 'unavailable';
+    render(<App />);
+    const line = await screen.findByText("Couldn't reach Google Drive, and this device has no editions yet.");
+    expect(line.closest('.intel-status')).toHaveClass('is-alert');
+    expect(status().join(' ')).not.toMatch(/didn't publish/);
+  });
+
+  it('a publication Drive confirms missing is still reported, and Feed status says which', async () => {
+    render(<App />);
+    expect(await screen.findByText("2 briefings didn't publish as scheduled.")).toBeInTheDocument();
+    expect(screen.queryByText(/You're offline|Couldn't reach Google Drive/)).toBeNull();
+    fireEvent.click(within(screen.getByRole('region', { name: 'Publishing' })).getByRole('button', { name: /Feed status/ }));
+    expect(within(screen.getByRole('dialog', { name: 'Feed status' })).getByText('Missing')).toBeInTheDocument();
+  });
+
+  it('back online, Try again brings the feeds and clears the line', async () => {
+    mode = 'offline';
+    render(<App />);
+    await screen.findByText("You're offline, and this device has no editions yet.");
+    // The refresh that failed has finished (a refresh under way ignores another tap).
+    await new Promise(r => setTimeout(r, 0));
+    mode = 'ok';
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await within(feedsGroup()).findByText('Agent Sprawl: Who Owns the Bots?')).toBeInTheDocument();
+    expect(screen.queryByText(/You're offline/)).toBeNull();
   });
 });

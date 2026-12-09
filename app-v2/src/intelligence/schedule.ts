@@ -6,6 +6,9 @@
 // Paris day is over. The exact one is late after half an hour and missing
 // after three hours. Days before a feed started publishing are not expected;
 // an edition imported for a missed day shows as missed, imported later.
+// An edition's absence is known only as of the last time this device listed
+// the feed's folder in Drive: a run due since then is unchecked, never missing
+// (offline, or Drive not answering, says nothing about publishing).
 import { FEEDS, feedById, type FeedId, type FeedSchedule } from './feeds';
 import type { Edition } from './parse';
 import type { EditionFlag } from './conformance';
@@ -13,7 +16,8 @@ import { TZ, addDaysKey, dayOfWeek, dayKeyOf, clockOf, dayNameShort, formatDayCo
 
 export type RunState =
   | 'upcoming' | 'waiting' | 'late' | 'missing'
-  | 'published' | 'writing' | 'incomplete' | 'recovered';
+  | 'published' | 'writing' | 'incomplete' | 'recovered'
+  | 'unchecked';
 
 export interface Run {
   day: DayKey;
@@ -60,10 +64,16 @@ function windowOf(schedule: FeedSchedule, day: DayKey) {
     : { due, lateAt: due + 30 * MINUTE, missingAt: due + 180 * MINUTE };
 }
 
-/** The runs expected over the last `history` Paris days, newest first. */
+/**
+ * The runs expected over the last `history` Paris days, newest first. `checkedAt` is when this device last listed
+ * the folder in Drive (null: never); an edition missing from it is judged as of then: late or missing stands, a
+ * run not yet due then, or only waited for then and late by now, is unchecked. Left out, as listed now.
+ */
 export function runsOf(
   feedId: FeedId, editions: Edition[], flags: Map<string, EditionFlag[]> | undefined, now: number, history = HISTORY_DAYS,
+  checkedAt?: number | null,
 ): Run[] {
+  const seen = checkedAt === undefined ? now : Math.min(checkedAt ?? -Infinity, now);
   const schedule = feedById(feedId)!.schedule;
   const today = dayKeyOf(new Date(now));
   const runs: Run[] = [];
@@ -79,7 +89,14 @@ export function runsOf(
       const kinds = (flags?.get(own.driveFileId) ?? []).map(f => f.kind);
       state = kinds.includes('writing') ? 'writing' : kinds.includes('incomplete') ? 'incomplete' : 'published';
     } else if (ofDay.length) state = 'recovered';
-    else state = now < due ? 'upcoming' : now < lateAt ? 'waiting' : now < missingAt ? 'late' : 'missing';
+    else if (now < due) state = 'upcoming';
+    else if (seen < due) state = 'unchecked';
+    else {
+      // What the listing showed stands; only "not yet" can have changed since (arrived, or become late).
+      const verdict = (t: number): RunState => (t < lateAt ? 'waiting' : t < missingAt ? 'late' : 'missing');
+      const then = verdict(seen);
+      state = then === 'waiting' && verdict(now) !== 'waiting' ? 'unchecked' : then;
+    }
     runs.push({ day, due, state, edition: own ?? ofDay[0] ?? null });
   }
   return runs;
@@ -126,5 +143,6 @@ export function runText(run: Run, schedule: FeedSchedule): string {
     case 'writing': return `Being written · started ${published}`;
     case 'incomplete': return `Published incomplete at ${published}`;
     case 'recovered': return 'Missed, imported later';
+    case 'unchecked': return 'Unknown · not checked with Drive since it was due';
   }
 }

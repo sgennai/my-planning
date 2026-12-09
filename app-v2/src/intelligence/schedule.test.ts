@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import { parseEdition, type DriveFile } from './parse';
 import { conformanceOf } from './conformance';
-import { parisInstant, runsOf, runsOn, nextRunDay, describeSchedule, runText, type Run } from './schedule';
+import { parisInstant, runsOf, runsOn, nextRunDay, describeSchedule, runText, attentionOf, type Run } from './schedule';
 import { feedById, type FeedId } from './feeds';
 
 const at = (iso: string) => Date.parse(iso);
@@ -88,5 +88,54 @@ describe('an exact run (Customer Engagement, Mon, Wed and Fri at 08:00)', () => 
   it('is not expected on the days it does not run, nor before it started', () => {
     expect(states(runs('2026-11-03T12:00:00Z'))).toEqual([['2026-11-02', 'missing']]);
     expect(states(runs('2026-11-01T12:00:00Z'))).toEqual([]);
+  });
+});
+
+describe("an edition's absence, judged as of the last time Drive was listed (O9)", () => {
+  // Customer Engagement on Monday 2 November: due 07:00Z, late from 07:30Z, missing from 10:00Z.
+  const runs = (now: string, checkedAt: string | null) =>
+    runsOf('customer-engagement-brief', [], undefined, at(now), undefined, checkedAt === null ? null : at(checkedAt));
+
+  it('a folder never listed from this device proves nothing: a run past due is unchecked, never missing', () => {
+    expect(states(runs('2026-11-02T12:00:00Z', null))).toEqual([['2026-11-02', 'unchecked']]);
+    expect(states(runs('2026-11-02T06:00:00Z', null))).toEqual([['2026-11-02', 'upcoming']]);
+  });
+
+  it('listed before the run was due, then offline: unchecked, whatever the time now', () => {
+    expect(states(runs('2026-11-02T12:00:00Z', '2026-11-02T06:30:00Z'))).toEqual([['2026-11-02', 'unchecked']]);
+    expect(states(runs('2026-11-04T12:00:00Z', '2026-11-01T20:00:00Z'))).toEqual([['2026-11-04', 'unchecked'], ['2026-11-02', 'unchecked']]);
+  });
+
+  it('listed after the run was due: late or missing as Drive showed it then stands', () => {
+    expect(states(runs('2026-11-02T12:00:00Z', '2026-11-02T08:00:00Z'))).toEqual([['2026-11-02', 'late']]);
+    expect(states(runs('2026-11-02T12:00:00Z', '2026-11-02T10:30:00Z'))).toEqual([['2026-11-02', 'missing']]);
+  });
+
+  it('only waited for at the listing: still waited for within its half hour, unchecked once it would be late', () => {
+    expect(states(runs('2026-11-02T07:20:00Z', '2026-11-02T07:10:00Z'))).toEqual([['2026-11-02', 'waiting']]);
+    expect(states(runs('2026-11-02T12:00:00Z', '2026-11-02T07:10:00Z'))).toEqual([['2026-11-02', 'unchecked']]);
+  });
+
+  it('a run verified missing on an earlier day stays missing while a later one is unchecked', () => {
+    expect(states(runs('2026-11-04T12:00:00Z', '2026-11-03T09:00:00Z'))).toEqual([['2026-11-04', 'unchecked'], ['2026-11-02', 'missing']]);
+  });
+
+  it('listed now, or left out, is as before; a listing stamped after the minute clock counts as now', () => {
+    expect(states(runs('2026-11-02T12:00:00Z', '2026-11-02T12:00:00Z'))).toEqual([['2026-11-02', 'missing']]);
+    expect(states(runsOf('customer-engagement-brief', [], undefined, at('2026-11-02T07:20:00Z')))).toEqual([['2026-11-02', 'waiting']]);
+    expect(states(runs('2026-11-02T07:20:00Z', '2026-11-02T07:20:40Z'))).toEqual([['2026-11-02', 'waiting']]);
+  });
+
+  it('an unchecked run is no publishing failure, and says what is not known', () => {
+    const health = { 'customer-engagement-brief': runs('2026-11-02T12:00:00Z', null) };
+    expect(attentionOf(health, at('2026-11-02T12:00:00Z'))).toEqual([]);
+    expect(runText(health['customer-engagement-brief'][0], feedById('customer-engagement-brief')!.schedule))
+      .toBe('Unknown · not checked with Drive since it was due');
+  });
+
+  it('an edition this device holds is still published, listed or not', () => {
+    const e = edition('enterprise-ai-challenge', '2026-11-02', '08:20', 'scheduled', '2026-11-02T07:20:30.000Z');
+    const [run] = runsOf('enterprise-ai-challenge', [e], undefined, at('2026-11-02T12:00:00Z'), undefined, null);
+    expect(run.state).toBe('published');
   });
 });

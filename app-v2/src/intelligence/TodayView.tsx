@@ -11,13 +11,15 @@
 // generated, and a feed with no edition just says so. A feed that publishes
 // on some days only (Customer Engagement) shows its latest as that, dated,
 // never as missing; a run that did not happen says so at the top
-// (`PublishingAlert`), as everywhere else.
+// (`PublishingAlert`), as everywhere else. When Drive could not be asked
+// (offline, Drive or the server not answering), the top says so, with what
+// this device holds, and nothing is blamed on publishing.
 import { useId, useMemo, useRef, useState } from 'react';
 import { FEEDS, feedById } from './feeds';
 import { splitSections, newestFirst, type Edition } from './parse';
 import { previewOf } from './present';
 import { readingState, countsAsUnread, isArchive, isRead, type ReadingIndex, type ReadingState } from './reading';
-import type { FeedState } from './library';
+import type { FeedState, FeedStatus } from './library';
 import type { FeedId } from './feeds';
 import { dayNameShort, formatDayCompact, type DayKey } from '../routine/dates';
 import { PublishingAlert, PublishingPanel } from './Publishing';
@@ -41,6 +43,8 @@ interface Props {
   loading: boolean;
   /** Whether Drive has answered for this feed since the section opened. */
   checked: (feedId: FeedId) => boolean;
+  /** Ask Drive again. */
+  onRetry: () => void;
   /** Today in Paris. */
   today: DayKey;
   /** Now, on the screen's minute clock: for feed health. */
@@ -68,6 +72,25 @@ interface Props {
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const percent = (e: Edition, reading: ReadingIndex) => Math.round((reading.get(e.driveFileId)?.progress ?? 0) * 100);
+
+/**
+ * Why the feeds shown are not fresh from Drive, when they aren't: the device offline, Drive not connected, or
+ * Drive (or the server before it) not answering; and whether this device holds editions to read meanwhile.
+ */
+function unreachedOf(states: Partial<Record<FeedId, FeedState>>): { text: string; alert: boolean } | null {
+  const failed = FEEDS.map(f => states[f.id]).filter((s): s is FeedState => !!s && s.status !== 'ready');
+  if (!failed.length) return null;
+  const status: FeedStatus = (['offline', 'not-configured', 'error'] as const).find(k => failed.some(s => s.status === k))!;
+  const some = failed.length < FEEDS.length && status !== 'offline'
+    ? ` for ${failed.map(s => feedById(s.feedId)!.label).join(' and ')}` : '';
+  const lead = status === 'offline' ? "You're offline"
+    : status === 'not-configured' ? `Google Drive isn't connected${some}` : `Couldn't reach Google Drive${some}`;
+  const held = FEEDS.some(f => states[f.id]?.editions.length);
+  return {
+    text: held ? `${lead}. Showing the editions on this device.` : `${lead}, and this device has no editions yet.`,
+    alert: status !== 'offline',
+  };
+}
 
 /** Where you are in an edition, in words: never by colour alone. */
 function standing(e: Edition, state: ReadingState, reading: ReadingIndex): string {
@@ -185,7 +208,7 @@ function ReviewBox({ due, tomorrow, onReview }: Props['review'] & { onReview: ()
   );
 }
 
-export function TodayView({ states, reading, loading, checked, today, now, health, onOpen, onToggleRead, labelOf, onStatus, review, onReview, reviews, focus, onFocus, backlogOpen, onBacklog }: Props) {
+export function TodayView({ states, reading, loading, checked, onRetry, today, now, health, onOpen, onToggleRead, labelOf, onStatus, review, onReview, reviews, focus, onFocus, backlogOpen, onBacklog }: Props) {
   const [showAll, setShowAll] = useState(false);
   const signals = useMemo(() => signalsOf(states, reading, reviews, today), [states, reading, reviews, today]);
   const newest = FEEDS.map(f => states[f.id]?.editions[0]).filter((e): e is Edition => !!e);
@@ -198,6 +221,9 @@ export function TodayView({ states, reading, loading, checked, today, now, healt
   const older = unread.filter(e => !inQueue.has(e.driveFileId));
   const listed = showAll ? older : older.slice(0, FIRST_FEW);
   const chosen = states[focus]?.editions[0];
+  const unreached = unreachedOf(states);
+  // A feed with nothing here says so only once Drive has been asked, and says why when it couldn't be.
+  const notReached = (feedId: FeedId) => { const status = states[feedId]?.status; return !!status && status !== 'ready'; };
   const id = useId();
   const previewRef = useRef<HTMLElement>(null);
   // Where the preview sits under the feeds (a phone), choosing brings it into view.
@@ -217,6 +243,12 @@ export function TodayView({ states, reading, loading, checked, today, now, healt
           Choose from the list <span className="today-wide">on the left</span><span className="today-narrow">above</span>; the briefing preview updates without changing your context.
         </p>
       </header>
+      {unreached && (
+        <div className={`intel-status${unreached.alert ? ' is-alert' : ''}`} role="status">
+          <span>{unreached.text}</span>
+          <button type="button" onClick={onRetry}>Try again</button>
+        </div>
+      )}
       <PublishingAlert health={health} now={now} onStatus={onStatus} />
 
       <div className="today-shell">
@@ -237,7 +269,7 @@ export function TodayView({ states, reading, loading, checked, today, now, healt
                   onClick={() => choose(f.id)}
                 >
                   <span className="today-caps">{two(i + 1)} · {f.label}</span>
-                  <strong>{e ? e.title : checked(f.id) ? 'No edition yet' : 'Loading…'}</strong>
+                  <strong>{e ? e.title : !checked(f.id) ? 'Loading…' : notReached(f.id) ? 'Not on this device' : 'No edition yet'}</strong>
                   {e && <span className="today-meta">{shortDate(e.editionDate)} · {standing(e, readingState(e, reading), reading)}</span>}
                 </button>
               );
@@ -251,7 +283,9 @@ export function TodayView({ states, reading, loading, checked, today, now, healt
             <div className="today-empty" role="status">
               {loading || !checked(focus)
                 ? <p>Loading editions…</p>
-                : <><h2 className="today-title">No edition yet</h2><p>Each briefing shows here once its scheduled task saves an edition to Google Drive.</p></>}
+                : notReached(focus)
+                  ? <><h2 className="today-title">Not on this device</h2><p>Editions show here once this device has fetched them from Google Drive.</p></>
+                  : <><h2 className="today-title">No edition yet</h2><p>Each briefing shows here once its scheduled task saves an edition to Google Drive.</p></>}
             </div>
           )}
         </section>
