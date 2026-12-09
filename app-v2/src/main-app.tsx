@@ -14,6 +14,7 @@ import { AppShell } from './ui/AppShell';
 import { CrashBoundary } from './ui/CrashScreen';
 import { RoutineScreen } from './routine/RoutineScreen';
 import { signOutOfThisDevice } from './ui/sign-out';
+import { unsentAfterSync } from './ui/sync-status';
 
 // Loaded on first visit: the Markdown reader is the section's own weight.
 const IntelligenceScreen = lazy(() =>
@@ -118,6 +119,8 @@ export function App() {
   // Whether a sync is running, and whether changes saved here are not yet on the server (null: not known yet).
   const [syncBusy, setSyncBusy] = useState(false);
   const [unsent, setUnsent] = useState(null);
+  // Edits saved so far: a sync compares the count before and after, as one saved while it ran was not sent by it.
+  const savedEdits = useRef(0);
   // Routine is the default landing page.
   const [appPage, setAppPage] = useState('routine');
   const [pendingCalAction, setPendingCalAction] = useState(null);
@@ -231,8 +234,9 @@ export function App() {
     // The Navigation 2.2 preview never syncs, whatever is typed in Settings: it is a separate, disposable copy.
     if (!syncUrl || !syncSecret || import.meta.env.VITE_PREVIEW) return;
     try {
+      const savedBefore = savedEdits.current;
       const { pulledIds: changedEntities, error: syncErr, unsent: left } = await syncData(syncUrl, syncSecret);
-      setUnsent(left ?? null);
+      setUnsent(unsentAfterSync(left, savedEdits.current !== savedBefore));
 
       if (syncErr) {
         setSyncError(syncErr);
@@ -345,6 +349,7 @@ export function App() {
     try {
       await live.edit(nextData); // shown at once, saved in order
       // Saved on this device; on the server only once a sync has sent it.
+      savedEdits.current += 1;
       setUnsent(true);
 
       // Debounce push

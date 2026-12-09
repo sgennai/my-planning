@@ -3,7 +3,7 @@
 // holds, and the last sync that went both ways, never a time made up from a local save. Then the menu itself.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
-import { describeSyncProblem, formatLastSynced } from './sync-status';
+import { describeSyncProblem, formatLastSynced, unsentAfterSync } from './sync-status';
 import { AppShell } from './AppShell';
 
 const NOW = new Date(2026, 11, 9, 10, 40);
@@ -48,6 +48,17 @@ describe('the words for a failing sync', () => {
     expect(formatLastSynced(minutesAgo(59), NOW)).toBe('59m ago');
     expect(formatLastSynced(new Date(2026, 11, 9, 8, 5), NOW)).toBe('today 08:05');
     expect(formatLastSynced(new Date(2026, 11, 7, 21, 30), NOW)).toBe('7 Dec 21:30');
+  });
+});
+
+describe('what a sync leaves unsent', () => {
+  it('a change saved while the sync ran is never reported as sent, whatever the sync reports', () => {
+    expect(unsentAfterSync(false, true)).toBe(true);
+    expect(unsentAfterSync(true, false)).toBe(true);
+    expect(unsentAfterSync(false, false)).toBe(false);
+  });
+  it('a sync that cannot say leaves it unknown', () => {
+    expect(unsentAfterSync(undefined, true)).toBeNull();
   });
 });
 

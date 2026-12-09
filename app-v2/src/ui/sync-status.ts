@@ -20,6 +20,14 @@ export function formatLastSynced(at: Date, now: Date = new Date()): string {
   return `${at.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} ${hhmm}`;
 }
 
+/**
+ * Whether changes are still not on the server once a sync ends: what it reports of the changes it began with, or
+ * any change saved while it ran, which it gathered too early to send. Null when the sync can't say.
+ */
+export function unsentAfterSync(reported: boolean | undefined, savedWhileRunning: boolean): boolean | null {
+  return reported === undefined ? null : reported || savedWhileRunning;
+}
+
 /** No answer at all (the network, a timeout) rather than an answer that was an error. */
 const unanswered = (error: Error) => error.name === 'TypeError' || error.name === 'AbortError';
 
