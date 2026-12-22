@@ -11,7 +11,7 @@
 // Every word of a takeaway shows as it was kept; nothing here writes to one
 // but your note and your tags. What the list shows can still be exported as
 // a Markdown file (export.ts), and removing a takeaway still asks first.
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { lazy, Suspense, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { Markdown } from './Markdown';
 import { feedById, type FeedId } from './feeds';
 import { plainText } from './present';
@@ -28,6 +28,11 @@ import { useDraft } from './useDraft';
 import { dayNameShort, type DayKey } from '../routine/dates';
 import { takeawaysMarkdown, exportFileName, handOver } from './export';
 import { IconChevronDown, IconExport } from '../ui/icons';
+import { V3 } from '../coaching/flag';
+import type { CoachingContext } from '../coaching/CoachingCard';
+
+// The V3 Coaching pilot (ROUTINE V3 02): only in a build made with VITE_V3=true, loaded with its own styles.
+const CoachingCard = V3 ? lazy(() => import('../coaching/CoachingCard').then(m => ({ default: m.CoachingCard }))) : null;
 
 export interface NotebookActions {
   onOpen: (item: SavedInsight) => void;
@@ -54,6 +59,8 @@ interface Props extends NotebookActions {
   topicsOf: (item: SavedInsight) => string[];
   state: NotebookState;
   onState: (patch: Partial<NotebookState>) => void;
+  /** The V3 pilot's: what Use in conversation needs for a ChatGPT drill. Absent, the tab is as before. */
+  coaching?: CoachingContext;
 }
 
 const feedLabel = (id: FeedId) => feedById(id)?.label ?? id;
@@ -212,9 +219,9 @@ function Notebook({ item, reviews, today, topics, noteRef, actions, onView, onTa
   );
 }
 
-function Conversation({ item, kit, saved, topicsOf, actions, onSelect, onWriteNote }: {
+function Conversation({ item, kit, saved, topicsOf, actions, onSelect, onWriteNote, coaching }: {
   item: SavedInsight; kit: Kit; saved: SavedInsight[]; topicsOf: (item: SavedInsight) => string[];
-  actions: NotebookActions; onSelect: (id: string) => void; onWriteNote: () => void;
+  actions: NotebookActions; onSelect: (id: string) => void; onWriteNote: () => void; coaching?: CoachingContext;
 }) {
   const roleLabel = useId();
   const headId = useId();
@@ -227,8 +234,25 @@ function Conversation({ item, kit, saved, topicsOf, actions, onSelect, onWriteNo
     if (!navigator.clipboard) { actions.onNote("Couldn't copy"); return; }
     navigator.clipboard.writeText(wordingOf(item)).then(() => actions.onNote('Copied the exact wording'), () => actions.onNote("Couldn't copy"));
   };
+  // The pilot's card takes the heading, the role, the words and Add to meeting kit; the rest stays below it.
+  const Pilot = coaching ? CoachingCard : null;
   return (
     <article className="tk-detail" aria-labelledby={headId}>
+      {Pilot && coaching ? (
+        <Suspense fallback={<p className="tk-label">Loading…</p>}>
+          <Pilot
+            key={item.id}
+            item={item}
+            kit={kit}
+            saved={saved}
+            ctx={coaching}
+            headId={headId}
+            onRole={r => actions.onRole(item, r)}
+            onKit={on => actions.onKit(item, on)}
+            onBack={() => actions.onOpen(item)}
+          />
+        </Suspense>
+      ) : <>
       <p className="tk-label">From the notebook · {originOf(item)} · {dateOf(item.editionDate)}</p>
       <h2 className="tk-h" id={headId}>Make this usable in the room.</h2>
       <p className="tk-purpose">Keep the original text intact. Decide where it belongs in the conversation, pair it with a supporting insight, then add it to the meeting kit.</p>
@@ -249,6 +273,7 @@ function Conversation({ item, kit, saved, topicsOf, actions, onSelect, onWriteNo
           {originOf(item)} · {dateOf(item.editionDate)}{place && ` · ${place}`} · {roleInfo(role).label}
         </figcaption>
       </figure>
+      </>}
       <div className="tk-context">
         <section className="tk-mini" aria-label="Why I saved this">
           <p className="tk-label">Why I saved this</p>
@@ -274,9 +299,11 @@ function Conversation({ item, kit, saved, topicsOf, actions, onSelect, onWriteNo
       </div>
       <p className="tk-hint">The role is yours, for this meeting: it is not part of the publication, and the original {kind} never changes.</p>
       <div className="tk-actions">
-        <button type="button" className={`tk-btn ${inKit ? 'is-soft' : 'is-primary'}`} onClick={() => actions.onKit(item, !inKit)}>
-          {inKit ? <>✓ Added to meeting kit<span className="intel-vh">: take it out</span></> : '+ Add to meeting kit'}
-        </button>
+        {!Pilot && (
+          <button type="button" className={`tk-btn ${inKit ? 'is-soft' : 'is-primary'}`} onClick={() => actions.onKit(item, !inKit)}>
+            {inKit ? <>✓ Added to meeting kit<span className="intel-vh">: take it out</span></> : '+ Add to meeting kit'}
+          </button>
+        )}
         <button type="button" className="tk-btn" onClick={copy}>Copy exact wording</button>
       </div>
     </article>
@@ -304,7 +331,7 @@ function Empty({ state, saved, due, reviews, today }: { state: NotebookState; sa
   return null;
 }
 
-export function SavedView({ saved, reviews, today, due, kit, topicsOf, state, onState, ...actions }: Props) {
+export function SavedView({ saved, reviews, today, due, kit, topicsOf, state, onState, coaching, ...actions }: Props) {
   const panelId = useId();
   const tabBase = useId();
   const tabsRef = useRef<HTMLDivElement | null>(null);
@@ -468,7 +495,7 @@ export function SavedView({ saved, reviews, today, due, kit, topicsOf, state, on
               : !item
                 ? <div className="tk-empty">Save something while reading and it opens here: its exact words, your note, and how to use it in a conversation.</div>
                 : view === 'conversation'
-                  ? <Conversation item={item} kit={kit} saved={saved} topicsOf={topicsOf} actions={actions} onSelect={id => onState({ selected: id })} onWriteNote={() => { wantNote.current = true; setView('notebook'); }} />
+                  ? <Conversation item={item} kit={kit} saved={saved} topicsOf={topicsOf} actions={actions} onSelect={id => onState({ selected: id })} onWriteNote={() => { wantNote.current = true; setView('notebook'); }} coaching={coaching} />
                   : <Notebook item={item} reviews={reviews} today={today} topics={topicsOf(item)} noteRef={noteRef} actions={actions} onView={setView} onTag={showTag} />}
           </div>
         </section>

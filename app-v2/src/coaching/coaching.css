@@ -1,0 +1,341 @@
+/*
+  V3 pilot (ROUTINE V3 02): Use in conversation, ChatGPT drill and Log my return. Local styles, after the
+  proposals of the Coaching PDF: Inter (the app's --font-ui, else the system's), short titles, a panel of
+  560px at most, 20px radius, 28px inside on a Mac and 18px on a phone, fields at 16px or more and every
+  target at 44px or more. The card sits in Takeaways, which is light in both themes (INT-60), so it keeps the
+  light palette; the panels over the page follow the app's theme, as Feed status does. Sizes follow the
+  iPad's Text Size through --tpx; no backdrop blur; Reduce Motion stills the panel's entrance.
+*/
+.v3c,
+.v3c-scrim {
+  --v3c-bg: #f3f5f8;
+  --v3c-panel: #ffffff;
+  --v3c-ink: #16171e;
+  --v3c-ink-2: #464a59;
+  --v3c-ink-3: #5f6273;
+  --v3c-line: #dcdfe8;
+  --v3c-field: #f7f8fb;
+  --v3c-accent: #5d4bd9;
+  --v3c-primary: #604adb;
+  --v3c-primary-hover: #5239cf;
+  --v3c-soft: #efecff;
+  --v3c-saved: #11734f;
+  --v3c-warn: #8a5200;
+  --v3c-shadow: 0 1px 2px rgba(22, 23, 30, .05), 0 12px 32px rgba(22, 23, 30, .07);
+  --v3c-px: var(--tpx, 1px);
+  font-family: var(--font-ui, Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+  color: var(--v3c-ink);
+}
+:root[data-theme='dark'] .v3c-scrim {
+  --v3c-bg: #0f1014;
+  --v3c-panel: #191a20;
+  --v3c-ink: #f4f4f8;
+  --v3c-ink-2: #d0d1da;
+  --v3c-ink-3: #a7a9b7;
+  --v3c-line: #30323c;
+  --v3c-field: #121318;
+  --v3c-accent: #b0a7ff;
+  --v3c-soft: #262338;
+  --v3c-saved: #5fd4a6;
+  --v3c-warn: #f2b562;
+  --v3c-shadow: 0 24px 64px rgba(0, 0, 0, .5);
+  color-scheme: dark;
+}
+.v3c :where(p, h2, h3, ul) { margin: 0; }
+.v3c :where(button, input, textarea, select),
+.v3c-scrim :where(button, input, textarea, select) { font: inherit; color: inherit; }
+.v3c button, .v3c-scrim button { cursor: pointer; }
+.v3c :focus-visible,
+.v3c-scrim :focus-visible { outline: 3px solid var(--v3c-accent); outline-offset: 2px; }
+.v3c [tabindex='-1']:focus { outline: none; }
+
+/* ── The card in Use in conversation ─────────────────────────────────────── */
+.v3c-card {
+  max-width: 680px;
+  padding: 28px;
+  border: 1px solid var(--v3c-line);
+  border-radius: 20px;
+  background: var(--v3c-panel);
+  box-shadow: var(--v3c-shadow);
+  color-scheme: light;
+}
+.v3c-eyebrow {
+  font-size: calc(12 * var(--v3c-px));
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--v3c-accent);
+}
+.v3c-title {
+  margin-top: 8px !important;
+  font-size: calc(28 * var(--v3c-px));
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -.015em;
+}
+.v3c-source { display: flex; align-items: center; gap: 18px; margin-top: 22px; }
+.v3c-source-name { font-size: calc(17 * var(--v3c-px)); font-weight: 650; line-height: 1.3; }
+.v3c-source-title { margin-top: 3px !important; font-size: calc(15 * var(--v3c-px)); line-height: 1.4; color: var(--v3c-ink-2); }
+.v3c-mark {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at 30% 28%, rgba(255, 255, 255, .7), transparent 34%),
+    conic-gradient(from 210deg at 58% 56%, #3b1d8f, #9b6bff, #e7c6ff, #7a3cf0, #2d1670, #3b1d8f);
+}
+.v3c-mark.is-enterprise-ai-sales-brief {
+  background: radial-gradient(circle at 30% 28%, rgba(255, 255, 255, .65), transparent 34%), conic-gradient(from 200deg at 58% 56%, #10306e, #4f8ef7, #cfe0ff, #2a5fd1, #0c2556, #10306e);
+}
+.v3c-mark.is-customer-engagement-brief {
+  background: radial-gradient(circle at 30% 28%, rgba(255, 255, 255, .65), transparent 34%), conic-gradient(from 200deg at 58% 56%, #0b4b4f, #2bb3a8, #c9f2ec, #168a84, #08393c, #0b4b4f);
+}
+.v3c-mark.is-article { background: linear-gradient(135deg, #e7e9f0, #c9ccd8); }
+.v3c-divider { height: 1px; margin: 24px 0 22px; background: var(--v3c-line); }
+.v3c-label {
+  display: block;
+  margin: 0 0 9px;
+  font-size: calc(15 * var(--v3c-px));
+  font-weight: 650;
+  color: var(--v3c-ink-2);
+}
+.v3c-question {
+  margin-bottom: 26px !important;
+  font-size: calc(26 * var(--v3c-px));
+  font-weight: 700;
+  line-height: 1.28;
+  letter-spacing: -.01em;
+  overflow-wrap: anywhere;
+}
+.v3c-question.is-long { font-size: calc(18 * var(--v3c-px)); font-weight: 500; line-height: 1.55; }
+.v3c-help { margin: 8px 0 0 !important; font-size: calc(14 * var(--v3c-px)); line-height: 1.45; color: var(--v3c-ink-3); }
+.v3c-help.is-error { color: #b42318; font-weight: 600; }
+:root[data-theme='dark'] .v3c-scrim .v3c-help.is-error { color: #ff8f84; }
+.v3c-meta { font-size: calc(14 * var(--v3c-px)); line-height: 1.45; color: var(--v3c-ink-3); }
+
+/* Fields: 16px at least, or iOS zooms the page on focus. */
+.v3c-field {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 52px;
+  padding: 13px 16px;
+  border: 1px solid var(--v3c-line);
+  border-radius: 12px;
+  background: var(--v3c-field);
+  font-size: max(16px, calc(16 * var(--v3c-px))) !important;
+  line-height: 1.45;
+}
+.v3c-field:focus { border-color: var(--v3c-accent); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--v3c-accent) 28%, transparent); }
+/* The card's own field sits on white; the panels' keep their theme's. */
+.v3c-card > .v3c-field { background-color: #fff; }
+.v3c-select {
+  appearance: none;
+  padding-right: 46px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235f6273' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 16px center;
+  background-size: 18px;
+}
+:root[data-theme='dark'] .v3c-scrim .v3c-select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a7a9b7' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+/* Buttons: 48px tall, the primary in the proposed violet. */
+.v3c-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
+.v3c-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 48px;
+  padding: 0 22px;
+  border: 1px solid var(--v3c-line);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--v3c-ink);
+  font-size: calc(16 * var(--v3c-px)) !important;
+  font-weight: 650 !important;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.v3c-btn svg { width: 19px; height: 19px; flex: none; }
+.v3c-btn.is-primary { border-color: var(--v3c-primary); background: var(--v3c-primary); color: #fff !important; }
+.v3c-btn.is-on { border-color: transparent; background: var(--v3c-soft); color: var(--v3c-accent); }
+.v3c-btn:disabled { opacity: .6; cursor: default; }
+@media (hover: hover) {
+  .v3c-btn:not(.is-primary):not(:disabled):hover { background: color-mix(in srgb, var(--v3c-accent) 8%, transparent); }
+  .v3c-btn.is-primary:not(:disabled):hover { background: var(--v3c-primary-hover); border-color: var(--v3c-primary-hover); }
+}
+.v3c-wide { width: 100%; }
+.v3c-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: calc(16 * var(--v3c-px)) !important;
+  font-weight: 650 !important;
+  color: var(--v3c-accent) !important;
+  text-align: left;
+}
+.v3c-link svg { width: 20px; height: 20px; flex: none; }
+.v3c-back { margin-top: 14px; }
+.v3c-quiet {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: calc(14 * var(--v3c-px)) !important;
+  font-weight: 600 !important;
+  color: var(--v3c-ink-3) !important;
+}
+.v3c-quiet svg { width: 16px; height: 16px; }
+
+/* The drill under way, or what earlier drills kept. */
+.v3c-state { margin-top: 26px; }
+.v3c-box {
+  padding: 18px 20px;
+  border: 1px solid var(--v3c-line);
+  border-radius: 16px;
+  background: var(--v3c-bg);
+  font-size: calc(15 * var(--v3c-px));
+  line-height: 1.5;
+  color: var(--v3c-ink-2);
+}
+.v3c-box > * + * { margin-top: 8px !important; }
+.v3c-box-title { font-size: calc(16 * var(--v3c-px)); font-weight: 700; color: var(--v3c-ink); }
+.v3c-box-title.is-accent { color: var(--v3c-accent); }
+.v3c-box-title.is-saved { display: flex; align-items: center; gap: 9px; margin-bottom: 12px !important; color: var(--v3c-saved); }
+.v3c-box-title.is-saved i { width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+.v3c-box-title.is-warn { color: var(--v3c-warn); }
+.v3c-box-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; }
+.v3c-attempts { display: grid; gap: 12px; padding: 0; list-style: none; }
+.v3c-correction-text { font-size: calc(16 * var(--v3c-px)); line-height: 1.5; color: var(--v3c-ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.v3c-version { padding-top: 12px; border-top: 1px solid var(--v3c-line); }
+.v3c-version > * + * { margin-top: 8px !important; }
+.v3c-stack { display: grid; gap: 10px; margin-top: 14px; justify-items: start; }
+.v3c-stack .v3c-btn { max-width: 340px; }
+.v3c-missing {
+  margin-top: 14px !important;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #fff6e5;
+  font-size: calc(14 * var(--v3c-px));
+  line-height: 1.45;
+  color: #6b4100;
+}
+
+/* ── The panels: ChatGPT drill, Log my return, the Interview Prep item ──── */
+.v3c-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--v3c-vh, 100dvh);
+  padding: max(18px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+  box-sizing: border-box;
+  background: rgba(12, 13, 18, .5);
+  overscroll-behavior: contain;
+}
+.v3c-panel {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  max-height: 100%;
+  box-sizing: border-box;
+  overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 28px;
+  border: 1px solid var(--v3c-line);
+  border-radius: 20px;
+  background: var(--v3c-panel);
+  box-shadow: var(--v3c-shadow);
+  font-size: calc(15 * var(--v3c-px));
+  animation: v3c-rise 180ms cubic-bezier(.2, .8, .2, 1);
+}
+@keyframes v3c-rise { from { opacity: 0; transform: translateY(8px) scale(.985); } }
+@media (prefers-reduced-motion: reduce) { .v3c-panel { animation: none; } }
+.v3c-panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.v3c-panel-head .v3c-eyebrow { padding-top: 4px; }
+.v3c-close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -12px -12px 0 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--v3c-ink-2);
+}
+.v3c-close svg { width: 22px; height: 22px; }
+.v3c-panel-title {
+  margin: 4px 0 0;
+  font-size: calc(28 * var(--v3c-px));
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -.015em;
+}
+.v3c-project { margin-top: 14px !important; font-size: calc(17 * var(--v3c-px)); font-weight: 650; }
+.v3c-panel .v3c-meta { margin-top: 4px; }
+.v3c-panel .v3c-label { margin-top: 22px; }
+.v3c-question-small { margin-top: 10px !important; font-size: calc(17 * var(--v3c-px)); line-height: 1.45; color: var(--v3c-ink-2); }
+.v3c-message { min-height: 272px; resize: vertical; }
+.v3c-correction { min-height: 112px; resize: vertical; }
+.v3c-date { appearance: none; -webkit-appearance: none; }
+.v3c-optional { margin-left: 8px; font-weight: 500; color: var(--v3c-ink-3); }
+.v3c-check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  margin: 18px 0 8px;
+  font-size: calc(16 * var(--v3c-px));
+  font-weight: 500;
+  cursor: pointer;
+}
+.v3c-check input { width: 22px; height: 22px; margin: 0; accent-color: var(--v3c-primary); }
+.v3c-status { margin-top: 14px !important; min-height: 1.45em; font-size: calc(14 * var(--v3c-px)); line-height: 1.45; color: var(--v3c-ink-3); }
+.v3c-linkform { margin-top: 6px; padding-top: 4px; }
+.v3c-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 18px;
+  padding-top: 8px;
+  border-top: 1px solid var(--v3c-line);
+}
+.v3c-foot .v3c-link svg { width: 18px; height: 18px; }
+.v3c-subhead { margin: 22px 0 10px !important; font-size: calc(16 * var(--v3c-px)); font-weight: 700; }
+.v3c-consult { display: grid; gap: 12px; padding: 0; list-style: none; }
+.v3c-consult li { padding: 14px 16px; border: 1px solid var(--v3c-line); border-radius: 14px; background: var(--v3c-bg); }
+.v3c-consult li > * + * { margin-top: 6px !important; }
+
+/* A phone, upright or on its side (the shell's own phone test): 18px inside. */
+@media (max-width: 620px), (orientation: landscape) and (max-height: 520px) {
+  .v3c-card { padding: 18px; border-radius: 18px; }
+  .v3c-panel { padding: 18px; }
+  .v3c-close { margin: -8px -8px 0 0; }
+}
+/* Upright, the actions as wide as the panel. */
+@media (max-width: 620px) {
+  .v3c-question { font-size: calc(23 * var(--v3c-px)); }
+  .v3c-row .v3c-btn { flex: 1 1 100%; }
+  .v3c-stack { justify-items: stretch; }
+  .v3c-stack .v3c-btn { max-width: none; }
+  .v3c-message { min-height: 200px; }
+}
+@media (max-height: 520px) {
+  .v3c-message { min-height: 140px; }
+}

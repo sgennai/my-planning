@@ -1,0 +1,106 @@
+// V3 pilot: the pieces the coaching card and its panels share. A panel is the app's own modal pattern
+// (Feed status's): a scrim over everything, the dock included, focus kept inside and given back. Tab and
+// Shift-Tab are the panel's own: Safari, by default, tabs between text fields only, so leaving it to the
+// browser let the focus out of the panel on an iPad or a Mac (found by the pilot's WebKit checks).
+import { useEffect, useId, useRef, type KeyboardEvent as KeyEvent, type ReactNode, type SVGProps } from 'react';
+import { IconX } from '../ui/icons';
+import type { FeedId } from '../intelligence/feeds';
+
+type P = SVGProps<SVGSVGElement>;
+const base = {
+  viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.75,
+  strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true, focusable: false,
+};
+
+const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]';
+
+/** The drill's mark: a voice, as a few bars. */
+export const IconDrill = (p: P) => (
+  <svg {...base} {...p}><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10.5v3" /></svg>
+);
+/** Back to the source: an open book. */
+export const IconSource = (p: P) => (
+  <svg {...base} {...p}><path d="M12 6.5c-1.8-1.4-4.6-2-8-2v13c3.4 0 6.2.6 8 2 1.8-1.4 4.6-2 8-2v-13c-3.4 0-6.2.6-8 2z" /><path d="M12 6.5v13" /></svg>
+);
+
+/** The source's tile: a feed's own gradient, or a quiet one for an article. */
+export function SourceMark({ feedId }: { feedId: FeedId | string }) {
+  return <span className={`v3c-mark is-${feedId}`} aria-hidden />;
+}
+
+/**
+ * Keeps the panel within what the keyboard leaves on a phone: iOS shrinks the visual viewport, not the
+ * layout one, so `dvh` alone would leave the panel's foot under the keyboard.
+ */
+function useVisibleHeight(ref: React.RefObject<HTMLElement | null>, open: boolean) {
+  useEffect(() => {
+    const el = ref.current;
+    const vv = window.visualViewport;
+    if (!open || !el || !vv) return;
+    const fit = () => el.style.setProperty('--v3c-vh', `${Math.round(vv.height)}px`);
+    fit();
+    vv.addEventListener('resize', fit);
+    return () => vv.removeEventListener('resize', fit);
+  }, [ref, open]);
+}
+
+export function Panel({ eyebrow, title, onClose, children, label, focusKey }: {
+  eyebrow: ReactNode; title: string; onClose: () => void; children: ReactNode;
+  /** The panel's name for assistive technology, when the title alone says too little. */
+  label?: string;
+  /** Changes when the panel shows another state: the focus goes to its title again. */
+  focusKey?: string;
+}) {
+  const titleId = useId();
+  const scrim = useRef<HTMLDivElement | null>(null);
+  const box = useRef<HTMLDivElement | null>(null);
+  useVisibleHeight(scrim, true);
+  // In on the title, back to what opened it when the panel goes.
+  useEffect(() => {
+    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    box.current?.querySelector<HTMLElement>('.v3c-panel-title')?.focus({ preventScroll: true });
+    // Anything that takes the focus out while the panel is open (a click on the page behind is caught by the
+    // scrim; this is for the rest) brings it back in.
+    const keep = (e: FocusEvent) => {
+      if (box.current && e.target instanceof Node && !box.current.contains(e.target)) {
+        box.current.querySelector<HTMLElement>('.v3c-panel-title')?.focus({ preventScroll: true });
+      }
+    };
+    document.addEventListener('focusin', keep);
+    return () => {
+      document.removeEventListener('focusin', keep);
+      if (before?.isConnected) before.focus({ preventScroll: true });
+    };
+  }, []);
+  const onKeyDown = (e: KeyEvent<HTMLDivElement>) => {
+    if (e.key !== 'Tab' || !box.current) return;
+    const all = [...box.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(el => el.offsetParent !== null);
+    if (!all.length) return;
+    e.preventDefault();
+    const at = all.indexOf(document.activeElement as HTMLElement);
+    const next = at === -1 ? (e.shiftKey ? all.length - 1 : 0) : (at + (e.shiftKey ? all.length - 1 : 1)) % all.length;
+    all[next].focus();
+  };
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    box.current?.querySelector<HTMLElement>('.v3c-panel-title')?.focus({ preventScroll: true });
+  }, [focusKey]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div className="v3c-scrim" ref={scrim} onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="v3c-panel" role="dialog" aria-modal="true" aria-labelledby={label ? undefined : titleId} aria-label={label} ref={box} onKeyDown={onKeyDown}>
+        <div className="v3c-panel-head">
+          <p className="v3c-eyebrow">{eyebrow}</p>
+          <button type="button" className="v3c-close" onClick={onClose} aria-label="Close"><IconX /></button>
+        </div>
+        <h2 className="v3c-panel-title" id={titleId} tabIndex={-1}>{title}</h2>
+        {children}
+      </div>
+    </div>
+  );
+}

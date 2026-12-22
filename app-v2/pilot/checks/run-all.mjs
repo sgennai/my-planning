@@ -1,0 +1,24 @@
+// Every check of the V3 pilot, one after the other, from fresh builds: the results go to
+// pilot/.out/checks/<check>.json and a summary to pilot/.out/checks/summary.json.
+//   PLAYWRIGHT_CORE=<playwright-core 1.60.0 folder> node pilot/checks/run-all.mjs [--no-build]
+import { spawnSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { here, out, pilot } from './lib.mjs';
+
+if (!process.argv.includes('--no-build')) {
+  for (const v of ['v3', 'off', 'false']) {
+    const b = spawnSync(process.execPath, [join(pilot, 'build.mjs'), v], { stdio: 'ignore' });
+    if (b.status !== 0) { console.error(`build ${v} failed`); process.exit(1); }
+  }
+}
+const CHECKS = ['flag-off', 'days', 'journey', 'resilience', 'two-browsers', 'devices'];
+const summary = [];
+for (const name of CHECKS) {
+  const r = spawnSync(process.execPath, [join(here, `${name}.mjs`)], { stdio: 'inherit', env: process.env });
+  const result = JSON.parse(readFileSync(join(out, `${name}.json`), 'utf8'));
+  summary.push({ check: name, passed: result.passed, failed: result.failed, exit: r.status });
+}
+writeFileSync(join(out, 'summary.json'), JSON.stringify({ at: new Date().toISOString(), summary }, null, 2));
+console.table(summary);
+process.exit(summary.some(s => s.failed) ? 1 : 0);

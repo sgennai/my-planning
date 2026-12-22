@@ -10,6 +10,7 @@ import type { SaveInput } from './saved';
 import type { PartTone } from './briefs';
 import { feedById } from './feeds';
 import { useEditionActions } from './context';
+import { V3 } from '../coaching/flag';
 import { chapterTitle, memoDate, shortDate, two, TOPICS_SHOWN, type Chapter, type Field, type MemoBrand } from './memo';
 
 /** Related editions shown before "Show more", and how many more each time. */
@@ -40,12 +41,13 @@ export function MemoSave({ input, also = [], name, quiet = false }: { input: Sav
   const props = {
     type: 'button' as const,
     'aria-pressed': saved,
-    'aria-label': saved ? `Remove saved ${name}` : `Save ${name}`,
-    title: saved ? 'Saved to Takeaways' : 'Save to Takeaways',
+    'aria-label': saved ? `Remove saved ${name}` : V3 ? `Keep a takeaway: ${name}` : `Save ${name}`,
+    title: saved ? 'Saved to Takeaways' : V3 ? 'Keep a takeaway' : 'Save to Takeaways',
     onClick: () => toggleSave(found ?? input),
   };
   if (quiet) return <button className="memo-mark" {...props}><Bookmark /></button>;
-  return <button className="memo-save" {...props}><Bookmark /><span>{saved ? 'Saved' : 'Save'}</span></button>;
+  // The V3 pilot names the same save as V3 does; what it writes is unchanged.
+  return <button className="memo-save" {...props}><Bookmark /><span>{saved ? 'Saved' : V3 ? 'Keep a takeaway' : 'Save'}</span></button>;
 }
 
 /** A question to ask, in the memo's quotation type, with its label and Save. */

@@ -58,6 +58,8 @@ import { wordsOf, NOTEBOOK_START, type NotebookState } from './notebook';
 import { dayNameShort, formatDayCompact, dayKeyOf, addDaysKey } from '../routine/dates';
 import { IconRefresh, IconList, IconX, IconChevronLeft, IconBookmark, IconPulse, IconSearch } from '../ui/icons';
 import type { PassageAnchor } from '../intake/anchor';
+import { V3 } from '../coaching/flag';
+import { addedTakeaway } from '../coaching/corrections';
 
 // "Jour & verre", the theme of `styles/intel-jour-et-verre.css`. Phase 1
 // (INT-59): the three memo views. Phase 2 (INT-60): Today and Takeaways, and,
@@ -175,6 +177,9 @@ function Empty({ state, loading, onRetry }: { state: FeedState | undefined; load
 interface IntelData {
   progressLog?: unknown[];
   content?: unknown[];
+  /** Interview Prep's, read only by the V3 pilot to link a correction. */
+  practiceItems?: unknown[];
+  stories?: unknown[];
 }
 
 /** A takeaway removed takes its review and its place in the meeting kit with it. */
@@ -439,7 +444,14 @@ export function IntelligenceScreen({ data, onPersist, onOpenArticle }: Props) {
       onPersist(d => unsave(d, existing.id));
       onNote('Removed from Takeaways');
     } else {
-      onPersist(d => ({ ...d, content: saveInsight(d.content, e, input), lastModified: stamp() }));
+      // The V3 pilot: what you just kept is the one Use in conversation shows, whatever was chosen before.
+      let kept = null as string | null;
+      onPersist(d => {
+        const next = saveInsight(d.content, e, input);
+        if (V3) kept = addedTakeaway(d.content, next);
+        return { ...d, content: next, lastModified: stamp() };
+      });
+      if (kept) setNotebook(n => ({ ...n, selected: kept }));
       onNote('Saved to Takeaways');
     }
   }, [saved, onPersist, onNote, keep]);
@@ -730,6 +742,15 @@ export function IntelligenceScreen({ data, onPersist, onOpenArticle }: Props) {
           onRole={setRole}
           onKit={setInKit}
           onKitLabel={setKitLabel}
+          coaching={V3 ? {
+            content: data?.content,
+            practiceItems: data?.practiceItems,
+            stories: data?.stories,
+            persist: onPersist,
+            onNote,
+            sourceHere: item => isFromArticle(item) ? !!onOpenArticle || !!item.source?.url
+              : !!states[item.feedId]?.editions.some(x => x.driveFileId === item.driveFileId),
+          } : undefined}
         />
       )
       : null;
