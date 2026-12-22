@@ -15,27 +15,46 @@ mkdirSync(out, { recursive: true });
 const require = createRequire(import.meta.url);
 const pwPath = process.env.PLAYWRIGHT_CORE;
 if (!pwPath) throw new Error('Set PLAYWRIGHT_CORE to a playwright-core 1.60.0 folder (see pilot/README.md).');
-export const { chromium, webkit } = require(pwPath);
+const pw = require(pwPath);
 
-export async function startServer({ port, dist = 'v3', now, seed = true } = {}) {
+/**
+ * A browser whose every request beyond this computer fails at the process: a proxy that answers nothing
+ * stands for the network (the service worker's requests included, which a page's routes don't see).
+ */
+const isolate = engine => ({
+  name: () => engine.name(),
+  launch: (options = {}) => engine.launch({ ...options, proxy: { server: 'http://127.0.0.1:9', bypass: '127.0.0.1' } }),
+});
+export const chromium = isolate(pw.chromium);
+export const webkit = isolate(pw.webkit);
+
+export async function startServer({ port, dist = 'v3', now, seed = true, upstream } = {}) {
   const args = [join(pilot, 'serve.mjs'), '--port', String(port), '--dist', join(pilot, '.out', `dist-${dist}`)];
   if (now) args.push('--now', now);
+  if (upstream) args.push('--sync-upstream', String(upstream));
   const env = { ...process.env, ...(seed ? {} : { PILOT_NO_SEED: '1' }) };
   const proc = spawn(process.execPath, args, { env, stdio: ['ignore', 'pipe', 'pipe'] });
   const base = `http://127.0.0.1:${port}`;
-  for (let i = 0; i < 100; i++) {
+  // The real Worker (wrangler dev) takes a few seconds to come up.
+  for (let i = 0; i < 300; i++) {
     try { if ((await fetch(`${base}/__pilot/health`)).ok) break; } catch { /* not up yet */ }
     await new Promise(r => setTimeout(r, 100));
   }
   return {
     base,
-    stop: () => proc.kill(),
+    stop: () => new Promise(done => { if (proc.exitCode !== null) return done(); proc.once('exit', done); proc.kill('SIGTERM'); }),
     state: async () => (await fetch(`${base}/__pilot/state`)).json(),
     clock: async at => (await fetch(`${base}/__pilot/clock${at ? `?at=${encodeURIComponent(at)}` : ''}`, { method: 'POST' })).json(),
     reset: async () => (await fetch(`${base}/__pilot/reset`, { method: 'POST' })).json(),
     refusePush: async (n = 1) => (await fetch(`${base}/__pilot/refuse-push?n=${n}`, { method: 'POST' })).json(),
     replayPush: async i => (await fetch(`${base}/__pilot/replay-push${i === undefined ? '' : `?i=${i}`}`, { method: 'POST' })).json(),
     pushes: async () => (await fetch(`${base}/__pilot/pushes`)).json(),
+    holdPush: async () => (await fetch(`${base}/__pilot/hold-push`, { method: 'POST' })).json(),
+    releasePush: async () => (await fetch(`${base}/__pilot/release-push`, { method: 'POST' })).json(),
+    held: async () => (await (await fetch(`${base}/__pilot/held`, { method: 'POST' })).json()).held,
+    loseAck: async (n = 1) => (await fetch(`${base}/__pilot/lose-ack?n=${n}`, { method: 'POST' })).json(),
+    useDist: async name => (await fetch(`${base}/__pilot/dist?name=${name}`, { method: 'POST' })).json(),
+    health: async () => (await fetch(`${base}/__pilot/health`)).json(),
   };
 }
 

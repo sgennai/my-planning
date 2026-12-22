@@ -1,24 +1,28 @@
 #!/usr/bin/env node
-// The V3 Coaching pilot's local server (ROUTINE V3 02). Listens on 127.0.0.1 only and answers everything
-// the pilot's build asks for, so nothing leaves this computer:
+// The V3 local server, for previews and checks. Listens on 127.0.0.1 only and answers everything the
+// build asks for, so nothing leaves this computer:
 //
-//   /                     the pilot build (pilot/.out/dist-v3 by default), as Pages would serve it
+//   /                     a build (pilot/.out/dist-v3 by default), as Pages would serve it; another can be
+//                         swapped in while it runs (a deploy, a rollback: /__pilot/dist)
 //   /api/intel/…          Google Drive, played by made-up editions (fixtures/editions.mjs), each listed
 //                         once its publication time has passed on this server's clock
-//   /api/intake/…, /api/websites/…   "not configured": Instapaper and the websites' look-ups are not part of it
-//   /__sync/sync/…        a double of the sync Worker (sync-worker/src/index.js): the same pull and push,
-//                         last-write-wins on updated_at, server_at and the trailing cursor, in memory, starting
-//                         from fixtures/seed.json when there is one; never the real Worker or D1
-//   /__pilot/simulation   where Open project lands: a page that says it is a simulation, and contacts nothing
-//   /__pilot/…            the checks' controls: health, state, reset, clock, a refused push
+//   /api/intake/…, /api/websites/…   "not configured": Instapaper and the websites' look-ups are not played
+//   /__sync/sync/…        the sync Worker: the real one (sync-worker/src/index.js run by wrangler dev on a
+//                         throwaway local D1, worker-bench.mjs) when WRANGLER is set, else a double in memory with
+//                         the same pull and push; both start from fixtures/seed.json
+//   /__pilot/simulation   where Open project lands in the local builds: a page that says it is a simulation
+//   /__pilot/…            the checks' controls: health, state, reset, clock, a push held, refused or answered
+//                         with a lost acknowledgement, a push replayed, the build swapped
 //
-// Usage:  node pilot/serve.mjs [--port 8807] [--dist pilot/.out/dist-v3] [--now 2026-12-22T09:00:00Z] [--log]
+// Usage:  node pilot/serve.mjs [--port 8807] [--dist pilot/.out/dist-v3] [--now 2026-12-22T09:00:00Z] [--double]
+//                              [--sync-upstream <the Worker port of another server, its port + 1>] [--log]
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fixtureEditions } from './fixtures/editions.mjs';
+import { startRealWorker, PILOT_SYNC_KEY } from './worker-bench.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const arg = (name, fallback) => {
@@ -26,65 +30,84 @@ const arg = (name, fallback) => {
   return at > -1 ? process.argv[at + 1] : fallback;
 };
 const PORT = Number(arg('port', process.env.PILOT_PORT || 8807));
-const DIST = resolve(arg('dist', join(here, '.out', 'dist-v3')));
+let DIST = resolve(arg('dist', join(here, '.out', 'dist-v3')));
 const LOG = process.argv.includes('--log');
-/** The pilot build's sync key: a fixed, made-up value, never a real one. */
-export const PILOT_SYNC_KEY = 'pilot-local-not-a-secret';
 const SEED = join(here, 'fixtures', 'seed.json');
+const seedData = !process.env.PILOT_NO_SEED && existsSync(SEED) ? JSON.parse(readFileSync(SEED, 'utf8')) : null;
 
 // ── The clock Drive publishes by ───────────────────────────────────────────
 let fixedNow = arg('now', null) ? Date.parse(arg('now')) : null;
 const now = () => fixedNow ?? Date.now();
 
-// ── The sync double ────────────────────────────────────────────────────────
+// ── The sync backend: the real Worker, else a double ──────────────────────
 const STORES = ['projects', 'todos', 'scheduledBlocks', 'practiceItems', 'stories', 'reviews', 'progressLog', 'modules',
   'learning', 'content', 'create_ideas', 'create_posts', 'singletons'];
 const CURSOR_LAG_MS = 60 * 1000;
-let db = new Map();
-let refusePushes = 0;
-const pushes = [];
 
-function loadSeed() {
-  db = new Map(STORES.map(s => [s, new Map()]));
-  if (process.env.PILOT_NO_SEED || !existsSync(SEED)) return 0;
-  const seed = JSON.parse(readFileSync(SEED, 'utf8'));
-  let n = 0;
-  for (const [store, rows] of Object.entries(seed.stores || {})) {
-    for (const row of rows) { db.get(store)?.set(row.id, { ...row }); n++; }
-  }
-  return n;
-}
-const seeded = loadSeed();
-
-function push(records) {
-  const serverAt = new Date().toISOString();
-  let written = 0;
-  for (const rec of records) {
-    const table = db.get(rec.storeName);
-    if (!table) continue;
-    const held = table.get(rec.id);
-    // ON CONFLICT … WHERE excluded.updated_at > table.updated_at
-    if (held && !(rec.updatedAt > held.updated_at)) continue;
-    table.set(rec.id, { id: rec.id, payload: JSON.stringify(rec.payload), updated_at: rec.updatedAt, deleted: rec.deleted ? 1 : 0, server_at: serverAt });
-    written++;
-  }
-  return written;
-}
-
-function pull(since) {
-  const cursor = new Date(Date.now() - CURSOR_LAG_MS).toISOString();
-  const records = [];
-  for (const [storeName, table] of db) {
-    for (const row of table.values()) {
-      if ((row.server_at ?? row.updated_at) > since) {
-        records.push({ storeName, id: row.id, payload: JSON.parse(row.payload), updatedAt: row.updated_at, deleted: row.deleted === 1 });
-      }
+function makeDouble() {
+  let db = new Map();
+  const reset = () => {
+    db = new Map(STORES.map(s => [s, new Map()]));
+    let n = 0;
+    for (const [store, rows] of Object.entries(seedData?.stores || {})) for (const row of rows) { db.get(store)?.set(row.id, { ...row }); n++; }
+    return n;
+  };
+  const seeded = reset();
+  const push = records => {
+    const serverAt = new Date().toISOString();
+    for (const rec of records) {
+      const table = db.get(rec.storeName);
+      if (!table) continue;
+      const held = table.get(rec.id);
+      if (held && !(rec.updatedAt > held.updated_at)) continue; // ON CONFLICT … WHERE excluded.updated_at >
+      table.set(rec.id, { id: rec.id, payload: JSON.stringify(rec.payload), updated_at: rec.updatedAt, deleted: rec.deleted ? 1 : 0, server_at: serverAt });
     }
-  }
-  return { records, cursor };
+  };
+  const pull = since => {
+    const records = [];
+    for (const [storeName, table] of db) for (const row of table.values()) {
+      if ((row.server_at ?? row.updated_at) > since) records.push({ storeName, id: row.id, payload: JSON.parse(row.payload), updatedAt: row.updated_at, deleted: row.deleted === 1 });
+    }
+    return { records, cursor: new Date(Date.now() - CURSOR_LAG_MS).toISOString() };
+  };
+  const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  return {
+    kind: 'double',
+    seeded,
+    outbound: [],
+    reset,
+    rows: async () => Object.fromEntries([...db].map(([s, t]) => [s, [...t.values()].sort((a, b) => a.id.localeCompare(b.id))])),
+    fetch: async (path, init = {}) => {
+      const url = new URL(path, 'http://sync.local');
+      const secret = new Headers(init.headers).get('X-Sync-Secret');
+      if (secret !== PILOT_SYNC_KEY) return json({ error: 'Unauthorized' }, 401);
+      if (url.pathname === '/sync/push' && init.method === 'POST') { push(JSON.parse(init.body)); return json({ ok: true }); }
+      if (url.pathname === '/sync/pull') return json(pull(url.searchParams.get('since') || '1970-01-01T00:00:00.000Z'));
+      return new Response('Not Found', { status: 404 });
+    },
+  };
 }
 
-const dump = () => ({ stores: Object.fromEntries([...db].map(([s, t]) => [s, [...t.values()]])) });
+/** Another server's Worker, shared: two builds served side by side sync to one server (REL-11). */
+function upstream(port) {
+  return {
+    kind: 'worker (shared)', seeded: 0, outbound: [],
+    reset: async () => 0,
+    rows: async () => (await (await fetch(`http://127.0.0.1:${port - 1}/__pilot/state`)).json()).stores,
+    fetch: (path, init) => fetch(`http://127.0.0.1:${port}${path}`, init),
+  };
+}
+const shared = arg('sync-upstream', null);
+const sync = shared ? upstream(Number(shared))
+  : !process.argv.includes('--double') && process.env.WRANGLER ? await startRealWorker({ seed: seedData, port: PORT + 1 }) : makeDouble();
+sync.kind ??= 'worker';
+
+// What the checks can make a push go through.
+let refusePushes = 0;       // answered 500, nothing written
+let loseAcks = 0;           // written by the Worker, then the answer is lost (the connection drops)
+let held = null;            // { release } : the next push waits until released
+let holdNext = false;
+const pushes = [];
 
 // ── Drive, played by the fixtures ─────────────────────────────────────────
 const EDITIONS = fixtureEditions();
@@ -135,30 +158,38 @@ async function serveStatic(req, res, path) {
   }
 }
 
+/** A Worker answer, passed on as it came. */
+async function relay(res, answer) {
+  const body = Buffer.from(await answer.arrayBuffer());
+  res.writeHead(answer.status, { ...CORS, 'Content-Type': answer.headers.get('Content-Type') || 'text/plain', 'Cache-Control': 'no-store' });
+  res.end(body);
+}
+
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   const path = url.pathname;
   if (LOG) console.log(`${new Date().toISOString().slice(11, 19)} ${req.method} ${path}`);
   try {
-    // The sync double.
     if (path.startsWith('/__sync/')) {
       if (req.method === 'OPTIONS') return send(res, 204, '', CORS);
-      if (req.headers['x-sync-secret'] !== PILOT_SYNC_KEY) return send(res, 401, { error: 'Unauthorized' }, CORS);
+      const workerPath = path.slice('/__sync'.length) + url.search;
+      const headers = { 'X-Sync-Secret': req.headers['x-sync-secret'] || '', 'Content-Type': req.headers['content-type'] || 'application/json' };
       if (req.method === 'POST' && path === '/__sync/sync/push') {
         const body = await readBody(req);
-        if (refusePushes > 0) { refusePushes--; return send(res, 500, { error: 'Refused by the pilot (a check asked for it).' }, CORS); }
-        const records = JSON.parse(body);
+        if (holdNext) {
+          holdNext = false;
+          await new Promise(release => { held = { release }; });
+          held = null;
+        }
+        if (refusePushes > 0) { refusePushes--; return send(res, 500, { error: 'Refused by the checks.' }, CORS); }
         pushes.push({ at: new Date().toISOString(), body });
-        push(records);
-        return send(res, 200, { ok: true }, CORS);
+        const answer = await sync.fetch(workerPath, { method: 'POST', headers, body });
+        if (loseAcks > 0 && answer.ok) { loseAcks--; req.socket.destroy(); return; }
+        return relay(res, answer);
       }
-      if (req.method === 'GET' && path === '/__sync/sync/pull') {
-        return send(res, 200, pull(url.searchParams.get('since') || '1970-01-01T00:00:00.000Z'), CORS);
-      }
-      return send(res, 404, 'Not Found', CORS);
+      return relay(res, await sync.fetch(workerPath, { method: req.method, headers }));
     }
 
-    // Google Drive, read only, played by the fixtures.
     if (path.startsWith('/api/intel/')) {
       const [kind, id, ...rest] = path.replace(/^\/api\/intel\/?/, '').split('/');
       if (req.method !== 'GET') return fail(res, 405, 'method', 'Read only.');
@@ -171,44 +202,52 @@ const server = createServer(async (req, res) => {
       return fail(res, 404, 'not-found', 'No such path.');
     }
     if (path.startsWith('/api/intake/') || path.startsWith('/api/websites/')) {
-      return fail(res, 503, 'not-configured', 'Not part of the V3 pilot.');
+      return fail(res, 503, 'not-configured', 'Not played by the local server.');
     }
     if (path.startsWith('/api/')) return fail(res, 404, 'not-found', 'No such path.');
 
-    // The pilot's own pages and the checks' controls (this computer only).
     if (path === '/__pilot/simulation') {
       return send(res, 200, await readFile(join(here, 'simulation.html')), { 'Content-Type': 'text/html; charset=utf-8' });
     }
-    if (path === '/__pilot/health') return send(res, 200, { ok: true, seeded, dist: DIST, now: new Date(now()).toISOString() });
-    if (path === '/__pilot/state') return send(res, 200, { ...dump(), pushes: pushes.length });
+    if (path === '/__pilot/health') return send(res, 200, { ok: true, sync: sync.kind, seeded: sync.seeded, dist: DIST, now: new Date(now()).toISOString() });
+    if (path === '/__pilot/state') return send(res, 200, { stores: await sync.rows(), pushes: pushes.length, outbound: sync.outbound });
     if (path === '/__pilot/pushes') return send(res, 200, pushes);
-    if (req.method === 'POST' && path === '/__pilot/reset') { pushes.length = 0; refusePushes = 0; return send(res, 200, { seeded: loadSeed() }); }
-    if (req.method === 'POST' && path === '/__pilot/clock') {
-      const at = url.searchParams.get('at');
-      fixedNow = at ? Date.parse(at) : null;
-      return send(res, 200, { now: new Date(now()).toISOString() });
+    if (req.method === 'POST') {
+      switch (path) {
+        case '/__pilot/reset': pushes.length = 0; refusePushes = 0; loseAcks = 0; holdNext = false; held?.release(); return send(res, 200, { seeded: await sync.reset() });
+        case '/__pilot/clock': { const at = url.searchParams.get('at'); fixedNow = at ? Date.parse(at) : null; return send(res, 200, { now: new Date(now()).toISOString() }); }
+        case '/__pilot/refuse-push': refusePushes = Number(url.searchParams.get('n') || 1); return send(res, 200, { refusePushes });
+        case '/__pilot/lose-ack': loseAcks = Number(url.searchParams.get('n') || 1); return send(res, 200, { loseAcks });
+        case '/__pilot/hold-push': holdNext = true; return send(res, 200, { holding: true });
+        case '/__pilot/release-push': { const was = !!held; held?.release(); return send(res, 200, { released: was }); }
+        case '/__pilot/held': return send(res, 200, { held: !!held });
+        case '/__pilot/replay-push': {
+          const last = pushes[Number(url.searchParams.get('i') ?? pushes.length - 1)];
+          if (!last) return fail(res, 404, 'none', 'No push to replay.');
+          const answer = await sync.fetch('/sync/push', { method: 'POST', headers: { 'X-Sync-Secret': PILOT_SYNC_KEY, 'Content-Type': 'application/json' }, body: last.body });
+          return send(res, 200, { replayed: answer.ok });
+        }
+        case '/__pilot/dist': {
+          // A deploy or a rollback: the next requests get another build.
+          const next = resolve(join(here, '.out', `dist-${url.searchParams.get('name')}`));
+          if (!existsSync(next)) return fail(res, 404, 'none', 'No such build.');
+          DIST = next;
+          return send(res, 200, { dist: DIST });
+        }
+      }
     }
-    if (req.method === 'POST' && path === '/__pilot/refuse-push') { refusePushes = Number(url.searchParams.get('n') || 1); return send(res, 200, { refusePushes }); }
-    if (req.method === 'POST' && path === '/__pilot/replay-push') {
-      // The same write sent again, exactly as a device sent it (a retried push).
-      const last = pushes[Number(url.searchParams.get('i') ?? pushes.length - 1)];
-      if (!last) return fail(res, 404, 'none', 'No push to replay.');
-      const written = push(JSON.parse(last.body));
-      return send(res, 200, { replayed: true, written });
-    }
-    if (req.method === 'POST' && path === '/__pilot/insert') {
-      const { store, record, updatedAt } = JSON.parse(await readBody(req));
-      push([{ storeName: store, id: record.id, payload: record, updatedAt: updatedAt || new Date().toISOString(), deleted: false }]);
-      return send(res, 200, { ok: true });
-    }
-
     return serveStatic(req, res, path);
   } catch (e) {
-    return fail(res, 500, 'pilot', e.message);
+    return fail(res, 500, 'local', e.message);
   }
 });
 
 server.listen(PORT, '127.0.0.1', () => {
-  console.log(`V3 Coaching pilot: http://127.0.0.1:${PORT}/  (build ${DIST}${existsSync(DIST) ? '' : ', MISSING: run node pilot/build.mjs'})`);
-  console.log(`Sync double: ${seeded} fixture records${fixedNow ? `; Drive clock fixed at ${new Date(fixedNow).toISOString()}` : ''}. Nothing leaves 127.0.0.1.`);
+  console.log(`My Planning local server: http://127.0.0.1:${PORT}/  (build ${DIST}${existsSync(DIST) ? '' : ', MISSING: run node pilot/build.mjs'})`);
+  console.log(`Sync: ${sync.kind === 'double' ? 'the in-memory double' : 'the real Worker (wrangler dev, throwaway local D1)'}, ${sync.seeded} fixture records${fixedNow ? `; Drive clock fixed at ${new Date(fixedNow).toISOString()}` : ''}. Nothing leaves 127.0.0.1.`);
 });
+
+// Stopping the server stops its Worker and deletes its throwaway D1.
+for (const signal of ['SIGTERM', 'SIGINT']) {
+  process.on(signal, async () => { await sync.dispose?.(); process.exit(0); });
+}

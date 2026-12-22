@@ -91,7 +91,7 @@ try {
   const replay = await server.replayPush(at);
   await focusSync();
   await page.waitForTimeout(1500);
-  check('the same push sent again writes nothing new', replay.written === 0 && (await serverCorrections()).length === 1, replay);
+  check('the same push sent again writes nothing new', replay.replayed && (await serverCorrections()).length === 1, replay);
   check('…and the device still holds one', recordsOf(await readDb(page)).corrections.length === 1);
 
   // ── New drill the same day; a push refused once on the way ────────────────

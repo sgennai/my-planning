@@ -26,6 +26,7 @@ let currentSnapshot: any = null;
 
 export function _resetForTest() {
   currentSnapshot = null;
+  latestMark = '';
 }
 
 export async function initDB() {
@@ -178,10 +179,25 @@ export async function readData() {
   return data;
 }
 
+// A sync's mark (syncData), kept where every tab of the app sees it: a save is always stamped after the
+// latest one, so whatever a running sync didn't gather is newer than the sync and goes with the next (REL-12:
+// a day plan saved in the same millisecond as the launch's sync mark was never sent).
+const MARK_KEY = 'my-planning-sync-mark';
+function noteMark(mark: string) {
+  try { localStorage.setItem(MARK_KEY, mark); } catch { /* storage blocked: this tab only */ }
+  latestMark = mark > latestMark ? mark : latestMark;
+}
+let latestMark = '';
+export function stampAfterMark(now: string): string {
+  let mark = latestMark;
+  try { const kept = localStorage.getItem(MARK_KEY); if (kept && kept > mark) mark = kept; } catch { /* storage blocked */ }
+  return now > mark ? now : new Date(new Date(mark).getTime() + 1).toISOString();
+}
+
 export async function saveData(nextData: any) {
   const db = await initDB();
   const tx = db.transaction(Object.values(STORES), 'readwrite');
-  const now = new Date().toISOString();
+  const now = stampAfterMark(new Date().toISOString());
   
   if (!currentSnapshot) {
     currentSnapshot = {};
@@ -388,6 +404,20 @@ export async function pullAndReplaceFromWorker(
 export const SYNC_CURSOR_KEY = 'my-planning-sync-cursor';
 const SYNC_TIME_KEY = 'my-planning-sync-time';
 
+// A full reconciliation (REL-12): every so often a sync lists the whole server, not only what arrived since
+// the cursor, and sends whatever this device holds that the server lacks or holds older. A record could stay
+// on one side for good before: one on the server from before it stamped arrivals, older than the cursor, was
+// never listed; one saved here in the very millisecond of a sync's mark, after it gathered, was never sent.
+// Only additions and newer copies move; nothing is removed or replaced by an older copy.
+export const RECONCILED_KEY = 'my-planning-sync-reconciled';
+export const RECONCILE_EVERY_MS = 7 * 24 * 60 * 60 * 1000;
+const EPOCH = '1970-01-01T00:00:00.000Z';
+
+function reconcileDue(now: number): boolean {
+  const last = Date.parse(localStorage.getItem(RECONCILED_KEY) || '');
+  return !Number.isFinite(last) || now - last >= RECONCILE_EVERY_MS || last > now;
+}
+
 /**
  * When this device last synced with the server in both directions (or took a fresh device's first full pull),
  * as `syncData` records it; null when it never has, or the record is unreadable. Loading and saving on this
@@ -424,11 +454,14 @@ export async function syncData(syncUrl: string, secret: string): Promise<SyncRes
 
   const normalizedUrl = syncUrl.replace(/\/+$/, '');
   const db = await initDB();
-  const lastSyncStr = localStorage.getItem(SYNC_TIME_KEY) || '1970-01-01T00:00:00.000Z';
-  const since = localStorage.getItem(SYNC_CURSOR_KEY) || lastSyncStr;
-  // Taken before gathering: anything saved after this point stays dirty for
-  // the next sync.
+  const lastSyncStr = localStorage.getItem(SYNC_TIME_KEY) || EPOCH;
+  // Taken before gathering: anything saved after this point stays dirty for the next sync. A save can't be
+  // stamped in the mark's own millisecond once it is taken (saveData), or, made after the gather, it would be
+  // neither in this sync nor newer than it, and never sent (REL-12).
   const mark = new Date().toISOString();
+  noteMark(mark);
+  const full = reconcileDue(Date.parse(mark));
+  const since = full ? EPOCH : (localStorage.getItem(SYNC_CURSOR_KEY) || lastSyncStr);
 
   // What this device changed since it last synced, keyed store:id.
   const dirty = new Map<string, { storeName: string; id: string; payload: any; updatedAt: string; deleted: boolean }>();
@@ -438,13 +471,19 @@ export async function syncData(syncUrl: string, secret: string): Promise<SyncRes
     delete payload._deleted;
     return { storeName, id: r.id, payload, updatedAt: r.updatedAt, deleted: !!r._deleted };
   };
+  // Every record held here, for a reconciliation: what the server lacks or holds older goes up with the rest.
+  const held = new Map<string, { storeName: string; r: any }>();
   const txGather = db.transaction(Object.values(STORES), 'readonly');
   for (const storeName of Object.values(STORES)) {
     for (const r of await txGather.objectStore(storeName).getAll()) {
       if (r.updatedAt > lastSyncStr) dirty.set(`${storeName}:${r.id}`, toPush(storeName, r));
+      if (full) held.set(`${storeName}:${r.id}`, { storeName, r });
     }
   }
   await txGather.done;
+
+  // What the pull changed on this device, told to the screen even when the push then fails (REL-02).
+  const changedEntities: {id: string, storeName: string}[] = [];
 
   try {
     // Pull first, so a change made elsewhere is seen before this device's
@@ -456,8 +495,6 @@ export async function syncData(syncUrl: string, secret: string): Promise<SyncRes
     if (!pullRes.ok) throw new Error(`Pull failed: ${pullRes.statusText}`);
     const pullData = await pullRes.json();
     const remoteRecords = pullData.records || [];
-
-    const changedEntities: {id: string, storeName: string}[] = [];
 
     if (remoteRecords.length > 0) {
       const txApply = db.transaction(Object.values(STORES), 'readwrite');
@@ -542,6 +579,17 @@ export async function syncData(syncUrl: string, secret: string): Promise<SyncRes
       await txApply.done;
     }
 
+    if (full) {
+      // The whole server was listed: whatever this device holds that it lacks, or holds older, goes up too.
+      const listed = new Map<string, string>(remoteRecords.map((r: any) => [`${r.storeName}:${r.id}`, r.updatedAt]));
+      for (const [key, { storeName, r }] of held) {
+        const there = listed.get(key);
+        if (there === undefined || there < r.updatedAt) {
+          if (!dirty.has(key)) dirty.set(key, toPush(storeName, r));
+        }
+      }
+    }
+
     // Push what is still this device's newest.
     if (dirty.size > 0) {
       const pushRes = await fetchWithin(`${normalizedUrl}/sync/push`, {
@@ -555,11 +603,13 @@ export async function syncData(syncUrl: string, secret: string): Promise<SyncRes
     // Both directions succeeded: record where this device stands.
     localStorage.setItem(SYNC_TIME_KEY, mark);
     if (typeof pullData.cursor === 'string') localStorage.setItem(SYNC_CURSOR_KEY, pullData.cursor);
+    if (full) localStorage.setItem(RECONCILED_KEY, mark);
     return { pulledIds: changedEntities, error: null, unsent: false };
   } catch (e) {
-    // Fail silently (offline or server error). Changes remain dirty for next sync.
+    // Fail silently (offline or server error). Changes remain dirty for next sync; what the pull already
+    // changed here is still reported, so the screen shows it before anything is edited on top (REL-02).
     console.warn('Sync failed silently (will retry next time):', e);
-    return { pulledIds: [], error: e as Error, unsent: dirty.size > 0 };
+    return { pulledIds: changedEntities, error: e as Error, unsent: dirty.size > 0 };
   }
 }
 

@@ -238,13 +238,14 @@ export function App() {
       const { pulledIds: changedEntities, error: syncErr, unsent: left } = await syncData(syncUrl, syncSecret);
       setUnsent(unsentAfterSync(left, savedEdits.current !== savedBefore));
 
-      if (syncErr) {
-        setSyncError(syncErr);
-        return;
+      if (syncErr) setSyncError(syncErr);
+      else {
+        setSyncError(null);
+        setLastSyncedAt(lastSuccessfulSync());
       }
-      setSyncError(null);
-      setLastSyncedAt(lastSuccessfulSync());
 
+      // What a pull brought is shown even when the push then failed: an edit made on the older screen would
+      // otherwise save the older copy over it (REL-02).
       if ((changedEntities.length > 0 || live.behind()) && await live.refresh() && changedEntities.length > 0) {
         // Only show notice if the user is actively editing a text field right now
         const activeTag = document.activeElement ? document.activeElement.tagName : '';
@@ -258,6 +259,8 @@ export function App() {
           });
         }
       }
+
+      if (syncErr) return;
 
       // Practice and intake content ships with the app: add whatever this
       // device's data lacks, as an edit like any other.
