@@ -8,7 +8,7 @@
 //           directions, with changes waiting; then the device updated to the candidate and rolled back.
 // Needs WRANGLER (wrangler's bin) and PLAYWRIGHT_CORE.
 import { chromium, isolatedContext, readDb, startServer, tally, waitFor } from './lib.mjs';
-import { keep, openApp, recordsOf, section, toConversation, toIntelligence, toTakeaways } from './app.mjs';
+import { isV3, keep, openApp, recordsOf, section, setDark, toConversation, toIntelligence, toTakeaways } from './app.mjs';
 
 if (!process.env.WRANGLER) throw new Error('integrity needs WRANGLER (the real Worker).');
 const { check, done } = tally('integrity');
@@ -30,6 +30,15 @@ async function device(server, opts = {}) {
 
 /** Ticks the next activity not yet done on Routine; returns its record id's activity part. */
 async function tick(d) {
+  // V3: on Today, one tap; before V3 (an old client), on Routine's tiles.
+  if (await isV3(d.page)) {
+    await section(d.page, 'Today');
+    const check = d.page.getByRole('button', { name: /Tap to tick\.$/ }).first();
+    await check.waitFor();
+    const label = await check.getAttribute('aria-label');
+    await check.click();
+    return label.split(':')[0];
+  }
   await section(d.page, 'Routine');
   const tile = d.page.locator('button.cin-tile[aria-label$="Not completed."]').first();
   await tile.waitFor();
@@ -121,8 +130,7 @@ for (const order of ['tick, then correction', 'correction, then tick']) {
   try {
     await openApp(A.page, server.base); await sleep(3000);
     await openApp(B.page, server.base); await sleep(3000);
-    await A.page.getByRole('button', { name: /^More/ }).click();
-    await A.page.getByRole('menuitemcheckbox', { name: 'Dark theme' }).click();
+    await setDark(A.page);
     await sleep(3500); // A's sync
     check('REL-02: A\'s change reached the server', JSON.parse(live(await rowsOf(server, 'singletons')).find(r => r.id === 'prefs').payload).value.theme === 'dark');
     await server.refusePush(1);

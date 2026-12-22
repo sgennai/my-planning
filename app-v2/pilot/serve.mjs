@@ -32,7 +32,8 @@ const arg = (name, fallback) => {
 const PORT = Number(arg('port', process.env.PILOT_PORT || 8807));
 let DIST = resolve(arg('dist', join(here, '.out', 'dist-v3')));
 const LOG = process.argv.includes('--log');
-const SEED = join(here, 'fixtures', 'seed.json');
+// A check may start from another made-up dataset (PILOT_SEED_FILE), e.g. with calendars and Todoist set up.
+const SEED = process.env.PILOT_SEED_FILE || join(here, 'fixtures', 'seed.json');
 const seedData = !process.env.PILOT_NO_SEED && existsSync(SEED) ? JSON.parse(readFileSync(SEED, 'utf8')) : null;
 
 // ── The clock Drive publishes by ───────────────────────────────────────────
@@ -104,6 +105,16 @@ sync.kind ??= 'worker';
 
 // What the checks can make a push go through.
 let refusePushes = 0;       // answered 500, nothing written
+// The calendar proxy, played here for checks: made-up calendars, and Todoist's requests counted (never sent).
+const proxySeen = { ics: [], todoistReads: 0, todoistCreates: [] };
+const ICS_EVENTS = {
+  household: [['hh-1', 'School concert', '20261222T170000Z', '20261222T180000Z']],
+  work: [['wk-1', 'Quarterly business review', '20261222T130000Z', '20261222T140000Z']],
+  personal: [['pe-1', 'Dentist', '20261222T103000Z', '20261222T110000Z']],
+};
+const icsOf = feed => ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//pilot//made-up//EN',
+  ...(ICS_EVENTS[feed] || []).flatMap(([uid, summary, start, end]) => ['BEGIN:VEVENT', `UID:${uid}`, `SUMMARY:${summary}`, `DTSTART:${start}`, `DTEND:${end}`, 'END:VEVENT']),
+  'END:VCALENDAR', ''].join('\r\n');
 let loseAcks = 0;           // written by the Worker, then the answer is lost (the connection drops)
 let held = null;            // { release } : the next push waits until released
 let holdNext = false;
@@ -206,15 +217,30 @@ const server = createServer(async (req, res) => {
     }
     if (path.startsWith('/api/')) return fail(res, 404, 'not-found', 'No such path.');
 
+    if (path === '/__pilot/proxy' || path === '/__pilot/proxy/') {
+      const target = url.searchParams.get('url') || '';
+      const feed = ['household', 'work', 'personal'].find(f => target.includes(f));
+      proxySeen.ics.push(feed || 'unknown');
+      return feed ? send(res, 200, icsOf(feed), { 'Content-Type': 'text/calendar; charset=utf-8' }) : fail(res, 404, 'not-found', 'No such calendar.');
+    }
+    if (path.startsWith('/__pilot/proxy/todoist/')) {
+      if (req.method === 'POST') {
+        const body = JSON.parse((await readBody(req)).toString() || '{}');
+        proxySeen.todoistCreates.push(body.content || '');
+        return send(res, 200, { id: `task-${proxySeen.todoistCreates.length}`, content: body.content || '', project_id: body.project_id || null });
+      }
+      proxySeen.todoistReads += 1;
+      return send(res, 200, []);
+    }
     if (path === '/__pilot/simulation') {
       return send(res, 200, await readFile(join(here, 'simulation.html')), { 'Content-Type': 'text/html; charset=utf-8' });
     }
     if (path === '/__pilot/health') return send(res, 200, { ok: true, sync: sync.kind, seeded: sync.seeded, dist: DIST, now: new Date(now()).toISOString() });
-    if (path === '/__pilot/state') return send(res, 200, { stores: await sync.rows(), pushes: pushes.length, outbound: sync.outbound });
+    if (path === '/__pilot/state') return send(res, 200, { stores: await sync.rows(), pushes: pushes.length, outbound: sync.outbound, proxy: proxySeen });
     if (path === '/__pilot/pushes') return send(res, 200, pushes);
     if (req.method === 'POST') {
       switch (path) {
-        case '/__pilot/reset': pushes.length = 0; refusePushes = 0; loseAcks = 0; holdNext = false; held?.release(); return send(res, 200, { seeded: await sync.reset() });
+        case '/__pilot/reset': proxySeen.ics.length = 0; proxySeen.todoistReads = 0; proxySeen.todoistCreates.length = 0; pushes.length = 0; refusePushes = 0; loseAcks = 0; holdNext = false; held?.release(); return send(res, 200, { seeded: await sync.reset() });
         case '/__pilot/clock': { const at = url.searchParams.get('at'); fixedNow = at ? Date.parse(at) : null; return send(res, 200, { now: new Date(now()).toISOString() }); }
         case '/__pilot/refuse-push': refusePushes = Number(url.searchParams.get('n') || 1); return send(res, 200, { refusePushes });
         case '/__pilot/lose-ack': loseAcks = Number(url.searchParams.get('n') || 1); return send(res, 200, { loseAcks });

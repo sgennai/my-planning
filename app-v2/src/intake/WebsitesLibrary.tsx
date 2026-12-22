@@ -17,6 +17,7 @@ import {
 } from './websites';
 import { lookUpSite, resolveLogo } from './site-logo';
 import { BentoCard, IcGrid, IcList, IcPlus, IcSearch, IcSort, ListRow, PinnedTile } from './WebsiteParts';
+import { V3 } from '../coaching/flag';
 import { ArrangeSheet, DetailsSheet, EditSheet } from './WebsiteSheets';
 
 export type ContentChange = (change: (content: unknown[] | undefined) => unknown[]) => void;
@@ -175,7 +176,7 @@ export function WebsitesLibrary({ content, onChange }: { content: unknown[] | un
       <section className="ws" aria-labelledby="ws-title">
         <div className="ws-top">
           <div className="ws-top-copy">
-            <div className="ws-eyebrow">Intake / Websites</div>
+            <div className="ws-eyebrow">{V3 ? 'Library / Websites' : 'Intake / Websites'}</div>
             <h1 id="ws-title">Your essential web.</h1>
             <p className="ws-subtitle">The sources you trust, beautifully organized and always within reach.</p>
           </div>

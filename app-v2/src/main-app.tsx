@@ -21,6 +21,9 @@ const IntelligenceScreen = lazy(() =>
   import('./intelligence/IntelligenceScreen').then(m => ({ default: m.IntelligenceScreen })));
 const IntakeScreen = lazy(() =>
   import('./intake/IntakeScreen').then(m => ({ default: m.IntakeScreen })));
+// ROUTINE V3 (on unless VITE_V3=false): its own shell and places; with VITE_V3=false the app is as before.
+// The flag read in place (not through flag.ts) so that a build with VITE_V3=false leaves V3's chunks out.
+const V3Root = import.meta.env.VITE_V3 !== 'false' ? lazy(() => import('./v3/Root')) : null;
 
 // DEFAULT DATA + MIGRATION
 // ═════════════════════════════════════════════════════════════
@@ -424,6 +427,25 @@ export function App() {
   // Settings lives in CalendarScreen (deeply wired to its calendar/routine state);
   // the shell opens it via the existing pendingCalAction channel — behaviour preserved.
   const openSettings = () => { setPendingCalAction('settings'); setAppPage('calendar'); };
+
+  if (V3Root) {
+    return (
+      <>
+        <Suspense fallback={<Centered>Loading…</Centered>}>
+          <V3Root
+            data={data}
+            persist={persist}
+            theme={theme}
+            onToggleTheme={toggleTheme}
+            onSignOut={handleSignOut}
+            onReload={handleReload}
+            sync={{ error: syncError, syncing: syncBusy, unsent, lastSyncedAt, onRetry: () => runBackgroundSync() }}
+          />
+        </Suspense>
+        {conflictNotice}
+      </>
+    );
+  }
 
   let pageContent;
   if (appPage === 'routine') {

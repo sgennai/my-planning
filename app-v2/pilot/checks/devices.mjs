@@ -6,7 +6,7 @@
 // its height off the window. All of this is emulation: no claim here is made for a physical device.
 import { join } from 'node:path';
 import { chromium, isolatedContext, out, startServer, tally, webkit } from './lib.mjs';
-import { TUESDAY, keep, openApp, toConversation, toIntelligence, toTakeaways } from './app.mjs';
+import { TUESDAY, keep, openApp, toConversation, toIntelligence, toTakeaways, setDark } from './app.mjs';
 
 const { check, done } = tally('devices');
 const MATRIX = [
@@ -78,10 +78,7 @@ for (const d of MATRIX) {
     try {
       await openApp(page, server.base, TUESDAY);
       await page.waitForTimeout(2000);
-      if (theme === 'dark') {
-        await page.getByRole('button', { name: /^More/ }).click();
-        await page.getByRole('menuitemcheckbox', { name: 'Dark theme' }).click();
-      }
+      if (theme === 'dark') await setDark(page);
       await toIntelligence(page);
       await page.getByRole('button', { name: /Open edition/ }).first().click();
       await keep(page, 'question for a cfo');

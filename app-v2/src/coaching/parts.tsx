@@ -44,6 +44,29 @@ function useVisibleHeight(ref: React.RefObject<HTMLElement | null>, open: boolea
   }, [ref, open]);
 }
 
+/**
+ * A panel that closes under a pointer (Save note double-clicked, a quick second tap) must not hand the rest
+ * of that gesture to the page behind: for a moment, a click where the panel was last pressed lands nowhere.
+ * A click elsewhere, or a close from the keyboard, goes through as usual.
+ */
+let lastPress: { x: number; y: number; at: number } | null = null;
+const notePress = (e: PointerEvent) => { lastPress = { x: e.clientX, y: e.clientY, at: Date.now() }; };
+function swallowSameSpot(ms = 450) {
+  const press = lastPress;
+  if (!press || Date.now() - press.at > 1000) return;
+  const stop = (e: Event) => {
+    const m = e as MouseEvent;
+    if (Math.hypot(m.clientX - press.x, m.clientY - press.y) > 24) return;
+    // A panel opened since (Edit, then Save at the same place) takes its clicks as usual.
+    if (e.target instanceof Element && e.target.closest('[role="dialog"]')) return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  const kinds = ['click', 'dblclick', 'pointerup', 'mouseup'] as const;
+  kinds.forEach(k => document.addEventListener(k, stop, true));
+  window.setTimeout(() => kinds.forEach(k => document.removeEventListener(k, stop, true)), ms);
+}
+
 export function Panel({ eyebrow, title, onClose, children, label, focusKey }: {
   eyebrow: ReactNode; title: string; onClose: () => void; children: ReactNode;
   /** The panel's name for assistive technology, when the title alone says too little. */
@@ -67,9 +90,12 @@ export function Panel({ eyebrow, title, onClose, children, label, focusKey }: {
       }
     };
     document.addEventListener('focusin', keep);
+    document.addEventListener('pointerdown', notePress, true);
     return () => {
       document.removeEventListener('focusin', keep);
+      document.removeEventListener('pointerdown', notePress, true);
       if (before?.isConnected) before.focus({ preventScroll: true });
+      swallowSameSpot();
     };
   }, []);
   const onKeyDown = (e: KeyEvent<HTMLDivElement>) => {

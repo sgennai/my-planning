@@ -9,6 +9,7 @@ import { noticeOf, type FeedConformance } from './conformance';
 import { describeSchedule, runText, dayLabel, type Run } from './schedule';
 import type { FeedState } from './library';
 import { dayNameShort, formatDayCompact } from '../routine/dates';
+import { V3 } from '../coaching/flag';
 import { IconX } from '../ui/icons';
 
 interface Props {
@@ -28,6 +29,9 @@ const originOf = (e: Edition) =>
 
 const checkedAt = (iso: string) =>
   new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });
+// V3 (PRODUIT, "Briefings"): the day as well as the time, and that it is this device's check.
+const checkedOn = (iso: string) =>
+  `${new Date(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/Paris' })}, ${checkedAt(iso)} · on this device`;
 
 function Feed({ feedId, state, conformance, runs = [], onOpen }: {
   feedId: FeedId; state?: FeedState; conformance?: FeedConformance; runs?: Run[]; onOpen: (e: Edition) => void;
@@ -45,7 +49,7 @@ function Feed({ feedId, state, conformance, runs = [], onOpen }: {
         <div><dt>Editions</dt><dd>{editions.length}{state?.pending ? `, and ${state.pending} still downloading` : ''}</dd></div>
         <div><dt>Newest</dt><dd>{newest ? `${when(newest)}, ${originOf(newest)}` : 'None yet'}</dd></div>
         <div><dt>Last scheduled publication</dt><dd>{conformance?.lastScheduled ? when(conformance.lastScheduled) : 'None yet'}</dd></div>
-        <div><dt>Checked with Drive</dt><dd>{state?.refreshedAt ? `at ${checkedAt(state.refreshedAt)}` : 'Not yet'}</dd></div>
+        <div><dt>Checked with Drive</dt><dd>{state?.refreshedAt ? (V3 ? checkedOn(state.refreshedAt) : `at ${checkedAt(state.refreshedAt)}`) : 'Not yet'}</dd></div>
       </dl>
       {state && state.status !== 'ready' && <p className="intel-health-alert">{state.message}</p>}
       {runs.length > 0 && (

@@ -2,8 +2,12 @@
 // Builds the V3 Coaching pilot for this computer only (ROUTINE V3 02):
 //
 //   node pilot/build.mjs            the pilot, VITE_V3=true          → pilot/.out/dist-v3
-//   node pilot/build.mjs off        the same build without the flag  → pilot/.out/dist-off
+//   node pilot/build.mjs off        the same build, V3 off (VITE_V3=false) → pilot/.out/dist-off
 //   node pilot/build.mjs false      the same build with VITE_V3=false → pilot/.out/dist-false
+//   node pilot/build.mjs candidate  the delivery's own configuration (no pilot page, no simulation, the
+//                                   flag left as the production build leaves it), syncing to the bench
+//                                   only so it can be tried here     → pilot/.out/dist-candidate
+//   node pilot/build.mjs candidate-off  the same with VITE_V3=false → pilot/.out/dist-candidate-off
 //
 // Every variant syncs to the local double only (serve.mjs, 127.0.0.1) with a made-up key, asks for nothing
 // outside this computer (PILOT_LOCAL), and reads no .env file of the app's: the environment is set here.
@@ -15,9 +19,11 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const app = join(here, '..');
 const variant = process.argv[2] || 'v3';
-const flag = { v3: 'true', off: undefined, false: 'false' }[variant];
-if (!['v3', 'off', 'false'].includes(variant)) {
-  console.error('Usage: node pilot/build.mjs [v3|off|false]');
+// V3 is on unless VITE_V3=false (src/coaching/flag.ts): "off" is that, as "false" is.
+const flag = { v3: 'true', off: 'false', false: 'false', candidate: undefined, 'candidate-off': 'false' }[variant];
+const delivery = variant.startsWith('candidate');
+if (!['v3', 'off', 'false', 'candidate', 'candidate-off'].includes(variant)) {
+  console.error('Usage: node pilot/build.mjs [v3|off|false|candidate|candidate-off]');
   process.exit(2);
 }
 
@@ -25,12 +31,12 @@ if (!['v3', 'off', 'false'].includes(variant)) {
 const env = {
   PATH: process.env.PATH,
   HOME: process.env.HOME,
-  PILOT_LOCAL: '1',
+  ...(!delivery && { PILOT_LOCAL: '1' }),
   // Same origin, whatever the port: the double answers beside the app (serve.mjs).
   VITE_SYNC_URL: '/__sync',
   VITE_SYNC_SECRET: 'pilot-local-not-a-secret',
   VITE_PROXY_URL: '',
-  VITE_V3_SIMULATION: '/__pilot/simulation',
+  ...(!delivery && { VITE_V3_SIMULATION: '/__pilot/simulation' }),
   ...(flag !== undefined && { VITE_V3: flag }),
 };
 // Vite would also read the app's .env files: the pilot refuses to build beside one, so no real key can slip in.

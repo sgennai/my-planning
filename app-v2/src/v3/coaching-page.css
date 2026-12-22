@@ -1,0 +1,29 @@
+/* V3 Coaching page. */
+.v3co { max-width: 1100px; }
+.v3co-lesson {
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; padding: var(--v3-pad);
+  border-radius: var(--v3-radius); background: var(--v3-selected);
+}
+.v3co-lesson-ico { width: 48px; height: 48px; flex: none; display: grid; place-items: center; border-radius: 14px; background: var(--v3-action); color: #fff; }
+.v3co-lesson-ico svg { width: 24px; height: 24px; }
+.v3co-lesson-text { flex: 1; min-width: 200px; }
+.v3co-lesson-text p { margin: 3px 0 0; font-size: calc(15 * var(--v3-px)); }
+.v3co-drafts { margin-bottom: 22px; }
+.v3co-draft { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding: 10px 0; }
+.v3co-draft span { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.v3co-draft b { font-size: calc(15 * var(--v3-px)); font-weight: 600; overflow-wrap: anywhere; }
+.v3co-draft small { font-size: calc(13 * var(--v3-px)); color: var(--v3-subtle); }
+.v3co-list { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.v3co-card > * + * { margin-top: 8px; }
+.v3co-meta { margin: 0; font-size: calc(14 * var(--v3-px)); color: var(--v3-subtle); }
+.v3co-text { margin: 0; font-size: calc(17 * var(--v3-px)); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.v3co-warn { margin: 0; font-size: calc(14 * var(--v3-px)); font-weight: 650; color: var(--v3-amber); }
+.v3co-conflict { display: grid; gap: 8px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--v3-amber) 10%, transparent); }
+.v3co-retest { margin: 0; font-size: calc(14 * var(--v3-px)); font-weight: 600; color: var(--v3-sky); }
+.v3co-retest.is-due { color: var(--v3-amber); }
+.v3co-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding-top: 4px; }
+.v3co-delete { color: var(--v3-subtle) !important; }
+.v3co-history { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.v3co-history li { display: grid; gap: 2px; padding: 10px 12px; border-radius: 10px; background: var(--v3-inset); }
+.v3co-history small { font-size: calc(12 * var(--v3-px)); color: var(--v3-subtle); }
+.v3co-history span { font-size: calc(15 * var(--v3-px)); color: var(--v3-secondary); white-space: pre-wrap; }

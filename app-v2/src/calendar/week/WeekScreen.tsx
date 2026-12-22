@@ -1002,7 +1002,7 @@ export function CalItem({ item, date, hourHeight, projects, onBlockClick, onRout
     : isIcs
       ? [
           `${item.title}`,
-          `Source: ${item._ics.source === 'work' ? 'Work calendar' : 'Household calendar'}`,
+          `Source: ${item._ics.source === 'work' ? 'Work calendar' : item._ics.source === 'personal' ? 'Personal calendar' : 'Household calendar'}`,
           `${item.start}–${endStr}`,
           item._ics.location ? `Location: ${item._ics.location}` : null,
           'Read-only · edit in source calendar',

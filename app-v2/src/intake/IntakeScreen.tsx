@@ -29,6 +29,8 @@ interface Props {
   /** An article to open at a passage, asked for from Takeaways. */
   open?: JumpTarget | null;
   onOpened?: () => void;
+  /** V3: the place, chosen in the Library; Intake's own row of places is then left out. */
+  fixedPlace?: 'websites' | 'articles';
 }
 
 // Podcasts and Webinars are not built yet.
@@ -46,13 +48,14 @@ const rememberPlace = (p: Place) => { try { localStorage.setItem(PLACE_KEY, p); 
 
 const session = { openId: null as number | null };
 
-export function IntakeScreen({ data, onPersist, open: asked = null, onOpened }: Props) {
+export function IntakeScreen({ data, onPersist, open: asked = null, onOpened, fixedPlace }: Props) {
   const scale = useTextScale();
   const { articles, status, refresh, fetchNow, update, signBody } = useArticles();
   const [openId, setOpenId] = useState(session.openId);
   const [jump, setJump] = useState<JumpTarget | null>(null);
   const [missing, setMissing] = useState(false);
-  const [place, setPlace] = useState<Place>(recallPlace);
+  const [placeState, setPlace] = useState<Place>(fixedPlace ?? recallPlace);
+  const place = fixedPlace ?? placeState;
   const go = (p: Place) => { setPlace(p); rememberPlace(p); };
   const show = (id: number | null) => { session.openId = id; setOpenId(id); setMissing(false); };
   const open = openId === null ? null : articles?.get(openId) ?? null;
@@ -79,8 +82,14 @@ export function IntakeScreen({ data, onPersist, open: asked = null, onOpened }: 
   return (
     <div className="ik" style={{ '--ik-scale': scale } as CSSProperties}>
       {/* The reader is the whole screen, with its own controls: no places above it. */}
-      {!(place === 'articles' && open) && <div className="ik-nav">
-        <nav className="ik-places" aria-label="Intake">
+      {/* V3's Websites has nothing for this row (no places, no sync): it is left out. */}
+      {!(place === 'articles' && open) && !(fixedPlace === 'websites') && <div className="ik-nav">
+        {/* In V3 the Library chooses the place: Intake's own row is left out, Inoreader kept apart beside Sync. */}
+        {fixedPlace ? (
+          <p className="ik-fixed-place">
+            {fixedPlace === 'articles' && <a className="ik-inoreader" href="https://www.inoreader.com/" target="_blank" rel="noopener noreferrer">Inoreader<span aria-hidden> ↗</span><span className="ik-vh"> (opens beside the app)</span></a>}
+          </p>
+        ) : <nav className="ik-places" aria-label="Intake">
           {PLACES.map(p => (
             <button
               key={p.id}
@@ -96,7 +105,7 @@ export function IntakeScreen({ data, onPersist, open: asked = null, onOpened }: 
               {!p.live && !p.planned && <span className="ik-vh"> (coming later)</span>}
             </button>
           ))}
-        </nav>
+        </nav>}
         {place === 'articles' && (
           <button
             type="button"

@@ -18,6 +18,7 @@ import { dayKeyFromLocalDate } from '../routine/dates';
 import { WeatherStrip, InboxModal, SettingsModal, WeeklyResetOverlay } from '../ui/widgets';
 import { hasReviewDraft } from '../ui/review-draft';
 import { scheduleModuleBlocks } from '../modules/generator';
+import { useCalendarFeeds, workShown, setWorkShown } from '../v3/agenda';
 
 // Stable empty defaults — hoisted so inline `|| []`/`|| {}` don't create
 // new references on every render and silently invalidate useMemo deps.
@@ -76,7 +77,10 @@ export function MicroTracker({ tracker, onToggle, viewDate }) {
   );
 }
 
-export function CalendarScreen({ data, saving, lastSyncedAt, error, onReload, onSignOut, onPersist, onOpenPractice, onOpenModules, onOpenIntake, onOpenCreate, pendingCalAction, onClearPendingAction }) {
+// `v3` (ROUTINE V3's This week): the week first, Work hidden unless shown on this device, Personal beside
+// Household, the calendars read from V3's shared store, and Todoist only written when you add a task (opening
+// the week sends nothing). Settings, the Inbox and the weekly review are the shell's. Without it, as before.
+export function CalendarScreen({ data, saving, lastSyncedAt, error, onReload, onSignOut, onPersist, onOpenPractice, onOpenModules, onOpenIntake, onOpenCreate, pendingCalAction, onClearPendingAction, v3 = null as null | { onSettings: () => void; onReview: () => void; onInbox: () => void } }) {
   const isMobile = useMediaQuery('(max-width: 759px)');
   const now = useTickingClock(60000);
 
@@ -98,11 +102,12 @@ export function CalendarScreen({ data, saving, lastSyncedAt, error, onReload, on
     () => mergeLegacyCompletions(legacyCompletionMap(completionIndex), data.routineCompletions),
     [completionIndex, data.routineCompletions]);
   // View routing: 'today' = daily compass (default landing), 'plan' = full week canvas
-  const [mainView, setMainView] = useState('today');
+  const [mainView, setMainView] = useState(v3 ? 'plan' : 'today');
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
   const [dayView, setDayView] = useState(null); // null = week view, 0..6 = visual column
   // Plan view selector: 'timeline' (agenda bands) | 'day' (single-day grid) | 'week' (week grid)
-  const [planView, setPlanView] = useState('timeline');
+  // V3: the week on a wide screen; on a phone, where seven columns don't fit, the timeline (Week one tap away).
+  const [planView, setPlanView] = useState(() => (v3 && window.matchMedia('(min-width: 761px)').matches ? 'week' : 'timeline'));
   const [weekendCollapsed, setWeekendCollapsed] = useState(false);
   const [todoPickerOpen, setTodoPickerOpen] = useState(false); // ＋ Add from Todoist picker (Commit 2)
   const [showPastTodoist, setShowPastTodoist] = useState(false);
@@ -137,7 +142,7 @@ export function CalendarScreen({ data, saving, lastSyncedAt, error, onReload, on
   const [weatherDayTab, setWeatherDayTab] = useState(0); // 0=today, 1=tomorrow, 2=day-after
   const [weatherVisible, setWeatherVisible] = useState(false);
   const [heroVisible, setHeroVisible] = useState(true); // daily=true, weekly=false by default
-  const [calendarToggles, setCalendarToggles] = useState({ routine: true, work: true, household: true });
+  const [calendarToggles, setCalendarToggles] = useState(() => ({ routine: true, work: v3 ? workShown() : true, household: true, personal: true }));
   const [todosExpanded, setTodosExpanded] = useState(true);
   const [calendarsExpanded, setCalendarsExpanded] = useState(true);
 
@@ -719,11 +724,14 @@ export function CalendarScreen({ data, saving, lastSyncedAt, error, onReload, on
   // Auto-fetch on mount + when feed URLs change
   const cfgKey = `${calendarSettings.proxyUrl}|${calendarSettings.workIcs}|${calendarSettings.householdIcs}`;
   useEffect(() => {
+    if (v3) return; // V3 reads the calendars from its shared store
     if (calendarSettings.proxyUrl && (calendarSettings.workIcs || calendarSettings.householdIcs)) {
       refreshICS();
     }
     // eslint-disable-next-line
   }, [cfgKey]);
+  const v3Feeds = useCalendarFeeds(v3 ? calendarSettings : undefined, data.content);
+  const icsSource = v3 ? v3Feeds.cache : icsCache;
 
   // ─── Weather handlers ───────────────────────────
   const weatherSettings = data.weather || { lat: null, lon: null, label: '', source: 'unset' };
@@ -812,19 +820,19 @@ export function CalendarScreen({ data, saving, lastSyncedAt, error, onReload, on
       work: parseColorVal(colorValByKey.work).hex || '#8C8C96',
       household: parseColorVal(colorValByKey.household).hex || '#7896AF',
     };
-    ['work', 'household'].forEach(source => {
-      const entry = icsCache[source];
+    (v3 ? ['work', 'household', 'personal'] : ['work', 'household']).forEach(source => {
+      const entry = icsSource[source];
       if (!entry || !entry.events) return;
       const occs = expandEventsForWindow(entry.events, winStart, winEnd, source);
       occs.forEach(o => {
-        o.color = colorHexByKey[source];
-        o.colorVal = colorValByKey[source];
+        o.color = source === 'personal' ? (v3Feeds.personal?.color || '#6E8BD6') : colorHexByKey[source];
+        o.colorVal = source === 'personal' ? o.color : colorValByKey[source];
         if (source === 'work' && o.title && o.title.trim().toLowerCase() === 'busy') o.title = 'Busy · Work';
       });
       out.push(...occs);
     });
     return out;
-  }, [weekStart, icsCache, calendarSettings.workColor, calendarSettings.householdColor]);
+  }, [weekStart, icsSource, calendarSettings.workColor, calendarSettings.householdColor, v3Feeds.personal]);
 
   const goPrev = () => {
     if (dayView !== null) {
@@ -920,7 +928,7 @@ export function CalendarScreen({ data, saving, lastSyncedAt, error, onReload, on
       const dur = Math.max(1, Math.round((occ.end - occ.start) / 60000));
       const icsTitle = occ.title || (occ.source === 'work' ? 'Work' : '(untitled)');
       items.push({ kind: 'ics', id: `ics-${occ.uid}-${startMin}`, title: icsTitle,
-        note: occ.source === 'work' ? 'WORK' : 'HOUSEHOLD', startMin, duration: dur,
+        note: occ.source === 'work' ? 'WORK' : occ.source === 'personal' ? 'PERSONAL' : 'HOUSEHOLD', startMin, duration: dur,
         color: occ.color || (occ.source === 'work' ? '#8C8C96' : '#7896AF'), colorVal: occ.colorVal, _ics: occ, allDay: occ.allDay });
     });
     items.sort((a, b) => a.startMin - b.startMin);
@@ -929,6 +937,7 @@ export function CalendarScreen({ data, saving, lastSyncedAt, error, onReload, on
       if (it.kind === 'ics') {
         if (it.note === 'WORK' && !calendarToggles.work) return false;
         if (it.note === 'HOUSEHOLD' && !calendarToggles.household) return false;
+        if (it.note === 'PERSONAL' && !calendarToggles.personal) return false;
       }
       return true;
     });
@@ -1055,8 +1064,9 @@ export function CalendarScreen({ data, saving, lastSyncedAt, error, onReload, on
     let cancelled = false;
     const fetchTasks = async () => {
       setTodoistLoading(true);
-      // Flush any pending tasks before fetching — they'll appear in the fetch result on success
-      const pending = todoistPendingRef.current;
+      // Flush any pending tasks before fetching — they'll appear in the fetch result on success. Not in V3:
+      // viewing the week sends nothing to Todoist; waiting tasks go when you add one (submitTodoistTask).
+      const pending = v3 ? [] : todoistPendingRef.current;
       if (pending.length) {
         const stillPending = [];
         for (const p of pending) {
@@ -1116,6 +1126,20 @@ export function CalendarScreen({ data, saving, lastSyncedAt, error, onReload, on
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const task = JSON.parse(body);
       setAllTodoistTasks(prev => [task, ...prev]);
+      // V3: tasks added while offline go now, with the one you just added (your action, online).
+      if (v3 && todoistPendingRef.current.length) {
+        const stillPending = [];
+        for (const p of todoistPendingRef.current) {
+          try {
+            const payloadP = { content: p.content, project_id: todoistProjectId };
+            if (p.due_string) payloadP.due_string = p.due_string;
+            const r = await fetch(`${todoistProxyBase}/tasks`, { method: 'POST', headers: { 'X-Todoist-Token': todoistToken, 'Content-Type': 'application/json' }, body: JSON.stringify(payloadP) });
+            if (!r.ok) stillPending.push(p);
+          } catch { stillPending.push(p); }
+        }
+        persistData(d => ({ ...d, todoistPending: stillPending }));
+        setTodoistRefreshTick(t => t + 1);
+      }
     } catch {
       // API unreachable — save to pending queue, will retry on next fetch cycle
       persistData(d => ({
@@ -1531,11 +1555,17 @@ export function CalendarScreen({ data, saving, lastSyncedAt, error, onReload, on
             { key: 'routine', label: 'Routine', sw: '#cfd4db' },
             { key: 'work', label: 'Work', sw: 'var(--ink)' },
             { key: 'household', label: 'Household', sw: parseColorVal(calendarSettings.householdColor).hex || '#7896AF' },
+            ...(v3 && v3Feeds.personal ? [{ key: 'personal', label: 'Personal', sw: v3Feeds.personal.color || '#6E8BD6' }] : []),
           ].map(({ key, label, sw }) => (
             <button
               key={key}
               className={`cal-chip ${calendarToggles[key] ? 'on' : 'off'}`}
-              onClick={() => setCalendarToggles(t => ({ ...t, [key]: !t[key] }))}
+              aria-pressed={calendarToggles[key]}
+              onClick={() => {
+                setCalendarToggles(t => ({ ...t, [key]: !t[key] }));
+                // V3: whether Work shows is kept on this device (hidden until shown).
+                if (v3 && key === 'work') setWorkShown(!calendarToggles.work);
+              }}
             >
               <span className="sw" style={{ background: sw }} />
               {label}

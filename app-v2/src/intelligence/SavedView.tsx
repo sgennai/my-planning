@@ -11,7 +11,7 @@
 // Every word of a takeaway shows as it was kept; nothing here writes to one
 // but your note and your tags. What the list shows can still be exported as
 // a Markdown file (export.ts), and removing a takeaway still asks first.
-import { lazy, Suspense, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { Markdown } from './Markdown';
 import { feedById, type FeedId } from './feeds';
 import { plainText } from './present';
@@ -29,10 +29,11 @@ import { dayNameShort, type DayKey } from '../routine/dates';
 import { takeawaysMarkdown, exportFileName, handOver } from './export';
 import { IconChevronDown, IconExport } from '../ui/icons';
 import { V3 } from '../coaching/flag';
+import { correctionsIn } from '../coaching/corrections';
 import type { CoachingContext } from '../coaching/CoachingCard';
 
-// The V3 Coaching pilot (ROUTINE V3 02): only in a build made with VITE_V3=true, loaded with its own styles.
-const CoachingCard = V3 ? lazy(() => import('../coaching/CoachingCard').then(m => ({ default: m.CoachingCard }))) : null;
+// V3 Coaching (off in a build made with VITE_V3=false), loaded with its own styles.
+const CoachingCard = import.meta.env.VITE_V3 !== 'false' ? lazy(() => import('../coaching/CoachingCard').then(m => ({ default: m.CoachingCard }))) : null;
 
 export interface NotebookActions {
   onOpen: (item: SavedInsight) => void;
@@ -341,7 +342,12 @@ export function SavedView({ saved, reviews, today, due, kit, topicsOf, state, on
   const wantNote = useRef(false);
   // The tags to filter by, shown from the filters' Tags.
   const [tagsOpen, setTagsOpen] = useState(false);
-  const shown = notebookList(saved, state, reviews, today, feedLabel, topicsOf);
+  // V3: only what has a correction, on top of the other filters and whatever is selected.
+  const [withCorrections, setWithCorrections] = useState(false);
+  const coachingContent = coaching?.content;
+  const corrected = useMemo(() => new Set(V3 && coachingContent ? correctionsIn(coachingContent).map(r => r.takeawayId) : []), [coachingContent]);
+  const listed = notebookList(saved, state, reviews, today, feedLabel, topicsOf);
+  const shown = withCorrections ? listed.filter(item => corrected.has(item.id)) : listed;
   const item = saved.find(s => s.id === state.selected) ?? shown[0] ?? saved[0] ?? null;
   const tags = tagsOf(saved);
   const sections = kitSections(kit, saved);
@@ -432,6 +438,9 @@ export function SavedView({ saved, reviews, today, due, kit, topicsOf, state, on
                   {FILTERS.map(f => (
                     <button key={f.id} type="button" className="tk-filter" aria-pressed={state.filter === f.id} onClick={() => onState({ filter: f.id })}>{f.label}</button>
                   ))}
+                  {V3 && coaching && corrected.size > 0 && (
+                    <button type="button" className="tk-filter" aria-pressed={withCorrections} onClick={() => setWithCorrections(v => !v)}>With corrections</button>
+                  )}
                 </div>
                 <div className="tk-tools">
                   {tags.length > 0 ? (

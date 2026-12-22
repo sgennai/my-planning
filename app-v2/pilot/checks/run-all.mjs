@@ -2,7 +2,7 @@
 // pilot/.out/checks/<check>.json and a summary to pilot/.out/checks/summary.json.
 //   PLAYWRIGHT_CORE=<playwright-core 1.60.0 folder> node pilot/checks/run-all.mjs [--no-build]
 import { spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { here, out, pilot } from './lib.mjs';
 
@@ -12,12 +12,14 @@ if (!process.argv.includes('--no-build')) {
     if (b.status !== 0) { console.error(`build ${v} failed`); process.exit(1); }
   }
 }
-const CHECKS = ['flag-off', 'days', 'journey', 'resilience', 'two-browsers', 'devices'];
+const CHECKS = ['flag-off', 'days', 'journey', 'shortcut', 'places', 'resilience', 'two-browsers', 'devices'];
 const summary = [];
 for (const name of CHECKS) {
+  // A check that crashes before writing its result counts as failed (never an older result read instead).
+  rmSync(join(out, `${name}.json`), { force: true });
   const r = spawnSync(process.execPath, [join(here, `${name}.mjs`)], { stdio: 'inherit', env: process.env });
-  const result = JSON.parse(readFileSync(join(out, `${name}.json`), 'utf8'));
-  summary.push({ check: name, passed: result.passed, failed: result.failed, exit: r.status });
+  const result = existsSync(join(out, `${name}.json`)) ? JSON.parse(readFileSync(join(out, `${name}.json`), 'utf8')) : { passed: 0, failed: 1 };
+  summary.push({ check: name, passed: result.passed, failed: result.failed || (r.status ? 1 : 0), exit: r.status });
 }
 writeFileSync(join(out, 'summary.json'), JSON.stringify({ at: new Date().toISOString(), summary }, null, 2));
 console.table(summary);

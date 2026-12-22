@@ -385,3 +385,10 @@
   .ik-icon.is-busy svg { animation: none; }
   :is(.ik-row, .ik-card) { transition: none; }
 }
+
+/* V3: the Library picks the place; Intake's row gives way to a plain line with Inoreader kept apart. */
+.ik-fixed-place { flex: 1; min-width: 0; display: flex; align-items: center; margin: 0; }
+.ik-inoreader {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px;
+  font-size: calc(15 * var(--tpx)); font-weight: 600; color: var(--ik-ink-2, inherit); text-decoration: underline; text-underline-offset: 3px;
+}

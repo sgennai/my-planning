@@ -659,29 +659,33 @@ export function SettingsModal({ calendars, icsCache, icsRefreshing, onUpdate, on
     if (e.target === e.currentTarget) handleClose();
   };
 
+  // Only what was changed here is saved (REL-02): the form holds the values as the window opened, and
+  // writing them all back would put an older copy over a change another device made meanwhile.
+  const calendarForm = () => ({
+    proxyUrl: proxyUrl.trim(),
+    syncUrl: syncUrl.trim(),
+    syncSecret: syncSecret.trim(),
+    workIcs: workIcs.trim(),
+    householdIcs: householdIcs.trim(),
+    workColor,
+    householdColor,
+  });
+  const calendarsOpened = useRef(null);
+  if (calendarsOpened.current === null) calendarsOpened.current = calendarForm();
+  const saveCalendars = () => {
+    const now = calendarForm();
+    const patch = Object.fromEntries(Object.entries(now).filter(([k, v]) => calendarsOpened.current[k] !== v));
+    calendarsOpened.current = now;
+    if (Object.keys(patch).length) onUpdate(patch);
+  };
+
   const handleSave = () => {
-    onUpdate({
-      proxyUrl: proxyUrl.trim(),
-      syncUrl: syncUrl.trim(),
-      syncSecret: syncSecret.trim(),
-      workIcs: workIcs.trim(),
-      householdIcs: householdIcs.trim(),
-      workColor,
-      householdColor,
-    });
+    saveCalendars();
     // Don't close — let user trigger refresh first
   };
 
   const handleSaveAndRefresh = async () => {
-    onUpdate({
-      proxyUrl: proxyUrl.trim(),
-      syncUrl: syncUrl.trim(),
-      syncSecret: syncSecret.trim(),
-      workIcs: workIcs.trim(),
-      householdIcs: householdIcs.trim(),
-      workColor,
-      householdColor,
-    });
+    saveCalendars();
     // Note: useEffect on cfgKey will trigger refresh automatically
     onClose();
   };
@@ -992,7 +996,11 @@ export function SettingsModal({ calendars, icsCache, icsRefreshing, onUpdate, on
                     disabled={!todoistToken.trim() || !todoistProjectId.trim()}
                     onClick={() => {
                       const days = parseInt(todoistDaysAhead, 10);
-                      onUpdateTodoist({ token: todoistToken.trim(), projectId: todoistProjectId.trim(), projectName: todoistProjectName.trim(), daysAhead: isNaN(days) ? 7 : days });
+                      // Only the fields changed here (REL-02).
+                      const next = { token: todoistToken.trim(), projectId: todoistProjectId.trim(), projectName: todoistProjectName.trim(), daysAhead: isNaN(days) ? 7 : days };
+                      const was = { token: (todoist && todoist.token) || '', projectId: (todoist && todoist.projectId) || '', projectName: (todoist && todoist.projectName) || '', daysAhead: (todoist && todoist.daysAhead != null) ? todoist.daysAhead : 7 };
+                      const patch = Object.fromEntries(Object.entries(next).filter(([k, v]) => was[k] !== v));
+                      if (Object.keys(patch).length) onUpdateTodoist(patch);
                       onClose();
                     }}>Save Todoist settings</button>
                   {todoist && todoist.token && (

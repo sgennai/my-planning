@@ -472,7 +472,7 @@ export async function syncData(syncUrl: string, secret: string): Promise<SyncRes
     return { storeName, id: r.id, payload, updatedAt: r.updatedAt, deleted: !!r._deleted };
   };
   // Every record held here, for a reconciliation: what the server lacks or holds older goes up with the rest.
-  const held = new Map<string, { storeName: string; r: any }>();
+  const held = new Map<string, { storeName: string; r: Parameters<typeof toPush>[1] }>();
   const txGather = db.transaction(Object.values(STORES), 'readonly');
   for (const storeName of Object.values(STORES)) {
     for (const r of await txGather.objectStore(storeName).getAll()) {
@@ -581,7 +581,7 @@ export async function syncData(syncUrl: string, secret: string): Promise<SyncRes
 
     if (full) {
       // The whole server was listed: whatever this device holds that it lacks, or holds older, goes up too.
-      const listed = new Map<string, string>(remoteRecords.map((r: any) => [`${r.storeName}:${r.id}`, r.updatedAt]));
+      const listed = new Map<string, string>(remoteRecords.map((r: { storeName: string; id: string; updatedAt: string }) => [`${r.storeName}:${r.id}`, r.updatedAt]));
       for (const [key, { storeName, r }] of held) {
         const there = listed.get(key);
         if (there === undefined || there < r.updatedAt) {

@@ -25,7 +25,7 @@ import '../styles/memo.css';
 import '../styles/today.css';
 import '../styles/takeaways.css';
 import '../styles/intel-jour-et-verre.css';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { FEEDS, feedById, type FeedId } from './feeds';
 import { useFeeds } from './useFeeds';
 import { useEdgeFade } from './useEdgeFade';
@@ -59,7 +59,9 @@ import { dayNameShort, formatDayCompact, dayKeyOf, addDaysKey } from '../routine
 import { IconRefresh, IconList, IconX, IconChevronLeft, IconBookmark, IconPulse, IconSearch } from '../ui/icons';
 import type { PassageAnchor } from '../intake/anchor';
 import { V3 } from '../coaching/flag';
-import { addedTakeaway } from '../coaching/corrections';
+// V3: the reader's shortcut opens the drill over the reader, with the Coaching styles, only in V3 builds.
+const DirectDrill = import.meta.env.VITE_V3 !== 'false' ? lazy(() => import('../coaching/CoachingCard').then(m => ({ default: m.CoachingCard }))) : null;
+import { addedTakeaway, correctionsIn } from '../coaching/corrections';
 
 // "Jour & verre", the theme of `styles/intel-jour-et-verre.css`. Phase 1
 // (INT-59): the three memo views. Phase 2 (INT-60): Today and Takeaways, and,
@@ -87,7 +89,8 @@ const isFeed = (v: View): v is FeedId => (FEED_TABS as View[]).includes(v);
 const tabId = (v: View) => `intel-tab-${v}`;
 const PANEL = 'intel-panel';
 
-const tabLabel = (v: View) => (v === 'today' ? 'Today' : v === 'saved' ? 'Takeaways' : feedById(v)!.label);
+// V3 calls Intelligence's Today "Briefings" (PRODUIT, the Library's family).
+const tabLabel = (v: View) => (v === 'today' ? (V3 ? 'Briefings' : 'Today') : v === 'saved' ? 'Takeaways' : feedById(v)!.label);
 
 function useMatches(query: string) {
   const subscribe = useCallback((onChange: () => void) => {
@@ -195,9 +198,11 @@ interface Props {
   onPersist: (mutator: (current: IntelData & Record<string, unknown>) => IntelData & Record<string, unknown>) => void;
   /** Opens an article in Intake at a takeaway's passage (Intake 2.0 Phase 3). */
   onOpenArticle?: (target: { bookmarkId: number; annotationId: string | null; anchor: PassageAnchor | null }) => void;
+  /** V3: the view to show, or one edition of a feed, each request once (its key). */
+  request?: { view: 'today' | 'saved' | FeedId; edition?: string | null; section?: string | null; key: number } | null;
 }
 
-export function IntelligenceScreen({ data, onPersist, onOpenArticle }: Props) {
+export function IntelligenceScreen({ data, onPersist, onOpenArticle, request = null }: Props) {
   const { states, refreshed, refreshing, refresh } = useFeeds();
   const phone = useMatches(PHONE);
   const portrait = useMatches(PORTRAIT);
@@ -424,8 +429,13 @@ export function IntelligenceScreen({ data, onPersist, onOpenArticle }: Props) {
     markRead(e);
   };
 
+  // V3: removing a takeaway says what becomes of its corrections (they stay, in Coaching).
+  const removeQuestion = useCallback((item: SavedInsight) => {
+    const n = V3 ? correctionsIn(data?.content).filter(r => r.takeawayId === item.id).length : 0;
+    return `Remove “${wordsOf(item)}” from Takeaways?${n ? ` Its ${n === 1 ? 'correction stays' : `${n} corrections stay`} in Coaching, with ${n === 1 ? 'its' : 'their'} history.` : ''}`;
+  }, [data?.content]);
   const remove = (item: SavedInsight) => {
-    if (!window.confirm(`Remove “${wordsOf(item)}” from Takeaways?`)) return;
+    if (!window.confirm(removeQuestion(item))) return;
     onPersist(d => unsave(d, item.id));
     onNote('Removed from Takeaways');
   };
@@ -436,11 +446,14 @@ export function IntelligenceScreen({ data, onPersist, onOpenArticle }: Props) {
     onNote(on ? 'Added to review: it comes back tomorrow' : 'Taken out of review');
   };
 
+  // V3: what was just kept, for the reader's two next steps, and the drill opened from there.
+  const [justKept, setJustKept] = useState<{ id: string; driveFileId: string } | null>(null);
+  const [drillFor, setDrillFor] = useState<string | null>(null);
   const toggleSave = useCallback((e: Edition, input: SaveInput) => {
     keep(e);
     const existing = findSaved(saved, e, input);
     if (existing) {
-      if (!window.confirm(`Remove “${nameOf(existing)}” from Takeaways?`)) return;
+      if (!window.confirm(V3 ? removeQuestion(existing) : `Remove “${nameOf(existing)}” from Takeaways?`)) return;
       onPersist(d => unsave(d, existing.id));
       onNote('Removed from Takeaways');
     } else {
@@ -451,10 +464,15 @@ export function IntelligenceScreen({ data, onPersist, onOpenArticle }: Props) {
         if (V3) kept = addedTakeaway(d.content, next);
         return { ...d, content: next, lastModified: stamp() };
       });
-      if (kept) setNotebook(n => ({ ...n, selected: kept }));
+      if (kept) {
+        setNotebook(n => ({ ...n, selected: kept }));
+        // V3: the two next steps, offered in the reader; nothing opens by itself.
+        setJustKept({ id: kept, driveFileId: e.driveFileId });
+        return;
+      }
       onNote('Saved to Takeaways');
     }
-  }, [saved, onPersist, onNote, keep]);
+  }, [saved, onPersist, onNote, keep, removeQuestion]);
   // The meeting kit: a takeaway's role and place in it, and the meeting's name (kit.ts).
   const content = (f: (c: unknown[] | undefined) => unknown[]) =>
     onPersist(d => { const next = f(d.content); return next === d.content ? d : { ...d, content: next, lastModified: stamp() }; });
@@ -470,6 +488,19 @@ export function IntelligenceScreen({ data, onPersist, onOpenArticle }: Props) {
 
   // ── Navigation ──────────────────────────────────────────────────────────
   const switchView = (v: View) => { setView(v); remember(VIEW_KEY, v); setDrawer(false); };
+  // V3 asks from its sidebar or Today: a view, or an edition in its feed (each request once).
+  const [answered, setAnswered] = useState<number | null>(null);
+  if (request && answered !== request.key) {
+    setAnswered(request.key);
+    setView(request.view);
+    remember(VIEW_KEY, request.view);
+    if (request.edition && isFeed(request.view)) {
+      setChosen(prev => ({ ...prev, [request.view as FeedId]: request.edition! }));
+      // At the section asked for (a correction's brief, from Coaching), as Back to section does.
+      setJump(request.section ? { driveFileId: request.edition, sectionId: request.section } : null);
+      setPane('reader');
+    }
+  }
   // Opening an edition leaves a memo's index where it is, beside the memo; on
   // a phone, where the index covers the memo, the memo comes back.
   const choose = (e: Edition, sectionId: string | null = null) => {
@@ -563,6 +594,28 @@ export function IntelligenceScreen({ data, onPersist, onOpenArticle }: Props) {
     />
   );
   const noteLine = note && <div key={note.at} className="intel-note" role="status">{note.text}</div>;
+  const keptItem = V3 && justKept && edition?.driveFileId === justKept.driveFileId && view !== 'saved' ? saved.find(x => x.id === justKept.id) : null;
+  const keptBar = keptItem && (
+    <div className="intel-kept" role="region" aria-label="Kept in Takeaways">
+      <p className="intel-kept-text" role="status"><b>Kept in Takeaways.</b> <span>Practise it now, or keep reading.</span></p>
+      <div className="intel-kept-actions">
+        <button type="button" className="intel-kept-btn is-primary" onClick={() => setDrillFor(keptItem.id)}>ChatGPT drill</button>
+        <button type="button" className="intel-kept-btn" onClick={() => { setJustKept(null); setNotebook(n => ({ ...n, selected: keptItem.id })); switchView('saved'); }}>View takeaway</button>
+        <button type="button" className="intel-kept-x" aria-label="Close" onClick={() => setJustKept(null)}><IconX /></button>
+      </div>
+    </div>
+  );
+  const drillItem = DirectDrill && drillFor ? saved.find(x => x.id === drillFor) : null;
+  const drillView = drillItem && DirectDrill && (
+    <Suspense fallback={null}>
+      <DirectDrill direct item={drillItem} kit={kit} saved={saved} headId="intel-direct-drill"
+        ctx={{
+          content: data?.content, practiceItems: data?.practiceItems, stories: data?.stories, persist: onPersist, onNote,
+          sourceHere: () => true,
+        }}
+        onRole={() => {}} onKit={() => {}} onBack={() => {}} onDone={() => { setDrillFor(null); setJustKept(null); }} />
+    </Suspense>
+  );
   // Today and Takeaways are the memos' paper, light in both themes (today.css, takeaways.css);
   // Search is named for its theme.
   const pageClass = view === 'today' ? ' intel--today' : view === 'saved' ? ' intel--saved' : view === 'search' ? ' intel--search' : '';
@@ -781,6 +834,8 @@ export function IntelligenceScreen({ data, onPersist, onOpenArticle }: Props) {
         {nav(<>{searchButton}{mode !== 'single' && refreshButton}</>)}
         {workspace}
         {noteLine}
+        {keptBar}
+        {drillView}
         {statusSheetView}
       </div>
     );
@@ -858,6 +913,8 @@ export function IntelligenceScreen({ data, onPersist, onOpenArticle }: Props) {
         </>
       )}
       {noteLine}
+      {keptBar}
+      {drillView}
       {statusSheetView}
     </div>
   );

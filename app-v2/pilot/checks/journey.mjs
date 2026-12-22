@@ -37,7 +37,7 @@ try {
 
   await toIntelligence(page);
   const started = Date.now();
-  g.add('Intelligence, in the dock');
+  g.add('Briefings, in the sidebar (Intelligence in the dock before V3)');
   check('Intelligence opens on its Today (the pilot\'s provisional start)', await page.getByRole('button', { name: /Open edition/ }).first().isVisible());
   await page.getByRole('button', { name: /Open edition/ }).first().click();
   g.add('Open edition');

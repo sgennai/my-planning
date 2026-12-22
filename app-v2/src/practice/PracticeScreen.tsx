@@ -1226,8 +1226,9 @@ function DrillView({ items, lang }: { items: any[] | null, lang: 'en'|'fr' }) {
 }
 
 // ─── PracticeScreen ───────────────────────────────────────────────
-export function PracticeScreen({ data, onPersist, onBack, onSignOut }) {
-  const [activeTrack, setActiveTrack] = useState('interview');
+export function PracticeScreen({ data, onPersist, onBack, onSignOut, initialTrack = 'interview' }) {
+  // V3's Career opens a track directly (its entries' destinations); before, Interview first.
+  const [activeTrack, setActiveTrack] = useState(initialTrack);
   const [lang, setLang] = useState<'en'|'fr'>('en');
   const [clevelSubView, setClevelSubView] = useState('drills'); // 'drills' | 'bank'
   const [activeRole, setActiveRole] = useState('all');          // 'all' | 'cfo' | 'coo' | 'ceo' | 'cio' | 'cmo' | 'cto'

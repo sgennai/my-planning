@@ -39,6 +39,8 @@ export interface CorrectionRecord {
   savedAt: string;
   retestOn: DayKey | null;
   interview: InterviewRef | null;
+  /** Set aside: kept, out of the usual lists (Coaching's Archived shows it). */
+  archived?: boolean;
 }
 
 export const correctionId = (attemptId: string, revId: string) => `cc:${attemptId}:${revId}`;
@@ -63,7 +65,8 @@ export function isCorrection(rec: unknown): rec is CorrectionRecord {
     && ROLES.some(x => x.id === r.role)
     && isDay(r.day) && typeof r.savedAt === 'string'
     && (r.retestOn === null || isDay(r.retestOn))
-    && (r.interview === null || isRef(r.interview));
+    && (r.interview === null || isRef(r.interview))
+    && (r.archived === undefined || typeof r.archived === 'boolean');
 }
 
 export function correctionsIn(content: unknown[] | undefined): CorrectionRecord[] {
@@ -79,10 +82,12 @@ export interface CorrectionInput {
   correction: string;
   retestOn: DayKey | null;
   interview: InterviewRef | null;
+  archived?: boolean;
 }
 
 export function makeCorrection(input: CorrectionInput, now = new Date()): CorrectionRecord {
   return {
+    ...(input.archived ? { archived: true } : {}),
     id: correctionId(input.attemptId, input.revId),
     type: CORRECTION_TYPE,
     v: 1,
@@ -101,7 +106,7 @@ export function makeCorrection(input: CorrectionInput, now = new Date()): Correc
 
 /** What a save says, without when it was made: two copies of one save compare equal. */
 const wordsOfSave = (r: CorrectionRecord) =>
-  JSON.stringify([r.correction, r.retestOn, r.interview?.kind ?? null, r.interview?.id ?? null, r.role, [...r.supersedes].sort()]);
+  JSON.stringify([r.correction, r.retestOn, r.interview?.kind ?? null, r.interview?.id ?? null, r.role, [...r.supersedes].sort(), !!r.archived]);
 
 /**
  * The content with this save in it. A save already there with the same words is left as it is (the same
@@ -159,6 +164,32 @@ export function attemptsOf(records: CorrectionRecord[]): Attempt[] {
 
 export const attemptsFor = (content: unknown[] | undefined, takeawayId: string) =>
   attemptsOf(correctionsIn(content).filter(r => r.takeawayId === takeawayId));
+
+/**
+ * A new save of an attempt, replacing what it shows now (every head), with a change: unlinking it from
+ * Interview Prep, archiving or bringing it back. Each is a revision like an edit, so nothing is lost and two
+ * devices can't overwrite each other.
+ */
+export function revise(attempt: Attempt, change: Partial<Pick<CorrectionRecord, 'interview' | 'archived' | 'retestOn'>>, revId: string, now = new Date()): CorrectionRecord {
+  const base = attempt.latest;
+  return makeCorrection({
+    takeawayId: base.takeawayId, attemptId: attempt.attemptId, revId, supersedes: attempt.heads.map(h => h.revId),
+    role: base.role, correction: base.correction, retestOn: change.retestOn !== undefined ? change.retestOn : base.retestOn,
+    interview: change.interview !== undefined ? change.interview : base.interview,
+    archived: change.archived !== undefined ? change.archived : base.archived,
+  }, now);
+}
+
+/** Deleting for real: every save of the attempt goes (the sync sends each removal); nothing else is touched. */
+export function withoutAttempt(content: unknown[] | undefined, attemptId: string): unknown[] {
+  return (content || []).filter(r => !(isCorrection(r) && r.attemptId === attemptId));
+}
+
+/** The earlier saves of an attempt, newest first, for its history. */
+export function historyOf(records: CorrectionRecord[], attempt: Attempt): CorrectionRecord[] {
+  const shown = new Set(attempt.heads.map(h => h.id));
+  return records.filter(r => r.attemptId === attempt.attemptId && !shown.has(r.id)).sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+}
 
 /** Every attempt whose shown save links this Interview Prep item. */
 export const attemptsLinking = (content: unknown[] | undefined, ref: InterviewRef) =>

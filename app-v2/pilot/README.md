@@ -1,40 +1,47 @@
-# V3 Coaching pilot (local only)
+# ROUTINE V3: the local bench
 
-ROUTINE V3 02: from a question kept in Takeaways to a ChatGPT drill and back, with one correction kept per
-attempt. A local, isolated pilot: branch `pilot/v3-coaching` from `9529bc6`, never pushed, never deployed.
+Everything here runs on this computer only (127.0.0.1): builds of the app made for the bench, a server that
+plays Google Drive, the sync Worker, a calendar proxy and ChatGPT's project page with made-up data, and the
+browser checks. Nothing here is part of the app's build; nothing here reaches production.
 
 ## Preview
 
 ```sh
 cd app-v2
-node pilot/build.mjs          # the pilot build (VITE_V3=true) → pilot/.out/dist-v3
+node pilot/build.mjs          # V3 (VITE_V3=true) with the bench's ChatGPT simulation → pilot/.out/dist-v3
 node pilot/serve.mjs          # http://127.0.0.1:8807/ (--port to change it)
 ```
 
-Open it in a private window, so it starts from nothing. Then Intelligence (dock) → Today → Open edition →
-Keep a takeaway on "How does cost per resolution change if the review rate doubles?" → Takeaways → Use in
-conversation → ChatGPT drill.
+Open it in a private window, so it starts from nothing: Today, then the Daily briefings' AI Challenge, Keep a
+takeaway on "How does cost per resolution change if the review rate doubles?", then ChatGPT drill in the
+reader.
 
 What the server plays, on 127.0.0.1 only:
 - Google Drive: made-up editions, 9–23 December 2026 (`fixtures/editions.mjs`), each listed once its time has passed on the server's clock (`--now 2026-12-23T09:00:00Z` to see Wednesday).
-- The sync Worker and D1: a double in memory, starting from `fixtures/seed.json` (the app's first-launch defaults and two made-up Interview Prep questions and a story).
-- ChatGPT: Open project shows `/__pilot/simulation`, a page that says it is a simulation and contacts nothing.
+- The sync Worker and D1: a double in memory, or the real Worker on a throwaway local D1 when `WRANGLER` points at wrangler (`worker-bench.mjs`), starting from `fixtures/seed.json` (the app's first-launch defaults, two made-up Interview Prep questions and a story), or from `PILOT_SEED_FILE`.
+- A calendar proxy at `/__pilot/proxy`: made-up Household, Work and Personal calendars, and Todoist's requests counted, never sent.
+- ChatGPT: Open project shows `/__pilot/simulation`, a page that says it is a simulation and contacts nothing (bench builds only).
 
-## The flag, and turning the pilot off
+## The flag
 
-`VITE_V3=true` at build time turns the pilot on. Absent, or any other value (`false` included), the app is as
-in production: no V3 control, nothing of the pilot's written. To go back to the current interface, build
-without it (`node pilot/build.mjs off`) or don't use this branch. No data needs undoing: the pilot writes only
-to the browser that opened it and to the in-memory double.
+V3 is on in every build unless it is made with `VITE_V3=false`, which gives the app exactly as before V3:
+no V3 screen or control, nothing of V3's written. `node pilot/build.mjs off` (or `false`) is that build.
+`node pilot/build.mjs candidate` builds with the delivery's own configuration (no bench page, no simulation,
+the flag as the production build leaves it), syncing to the bench so it can be tried here;
+`candidate-off` is the same with `VITE_V3=false`. `build-old.mjs` builds the versions installed on devices.
 
 ## Checks
 
 ```sh
-PLAYWRIGHT_CORE=<a playwright-core 1.60.0 folder> node pilot/checks/run-all.mjs
-npx vitest run src/coaching
+PLAYWRIGHT_CORE=<a playwright-core 1.60.0 folder> KIT_QA=<the V3 kit's qa/controle.mjs> node pilot/checks/run-all.mjs
+WRANGLER=<wrangler 4.x> PLAYWRIGHT_CORE=… node pilot/checks/integrity.mjs   # REL-12, REL-02, REL-11, real Worker
+PLAYWRIGHT_CORE=… node pilot/checks/deliver.mjs                              # the candidate: install, offline, upgrade, rollback
+npx vitest run
 ```
 
-`run-all` rebuilds the three variants and runs: flag-off, days (Tuesday and Wednesday), journey, resilience,
-two-browsers, devices. Results and screenshots go to `pilot/.out/checks/`. `checks/make-seed.mjs` remakes the
-seed. Playwright is not a dependency of the app: point `PLAYWRIGHT_CORE` at any install of 1.60.0 (its browsers
-are Chromium 148 and WebKit 26.4).
+`run-all` rebuilds the bench variants and runs: flag-off, days, journey (the path through Takeaways), shortcut
+(the reader's ChatGPT drill, then Coaching), places (Today, This week, Settings, the Library, Podcasts, Career,
+and the kit's screen matrix), resilience, two-browsers, devices. Results and screenshots go to
+`pilot/.out/checks/`. `checks/make-seed.mjs` remakes the seed. Playwright is not a dependency of the app: point
+`PLAYWRIGHT_CORE` at any install of 1.60.0 (its browsers are Chromium 148 and WebKit 26.4). The kit's
+measures stay outside the repository; without `KIT_QA` the screen matrix is reported as not run.

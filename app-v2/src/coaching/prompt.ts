@@ -55,5 +55,20 @@ export function drillMessage(item: SavedInsight, role: Role): string {
   ].join('\n\n');
 }
 
+/** Where the words come from, added only when you choose to: the brief (or article) and its section, nothing else. */
+export function contextLine(item: SavedInsight): string {
+  const where = item.source?.kind === 'intake-article' ? item.source.title : item.editionTitle;
+  return [where, item.sectionTitle].filter(Boolean).join(' — ');
+}
+export const withContext = (message: string, item: SavedInsight) => `${message.trimEnd()}\n\nContext: ${contextLine(item)}`;
+
+/** The message for a role, with what you chose to add. Used to tell whether you edited the text. */
+export function messageFor(item: SavedInsight, role: Role, added: { note: boolean; context: boolean }): string {
+  let m = drillMessage(item, role);
+  if (added.context && contextLine(item)) m = withContext(m, item);
+  if (added.note && item.note.trim()) m = withNote(m, item.note);
+  return m;
+}
+
 /** Your note, added at the end only when you choose to. */
 export const withNote = (message: string, note: string) => `${message.trimEnd()}\n\nMy note: ${note.trim()}`;

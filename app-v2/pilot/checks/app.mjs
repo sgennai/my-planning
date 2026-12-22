@@ -24,11 +24,32 @@ export async function openApp(page, base, at) {
   // The clock starts there and keeps running: a frozen one would make every save as old as the last sync.
   if (at) await page.clock.setSystemTime(new Date(at));
   await page.goto(base);
-  await page.getByRole('navigation', { name: 'Sections' }).waitFor();
+  await page.getByRole('navigation', { name: 'Sections' }).first().waitFor();
 }
 
+/** Whether the page shows V3's shell (VITE_V3=true) rather than the app as before. */
+export const isV3 = page => page.locator('.v3s').count().then(n => n > 0);
+const wideV3 = page => page.evaluate(() => matchMedia('(min-width: 1001px)').matches);
+
+/**
+ * A place, by its name before V3 or in V3: on a wide screen the sidebar's, on a narrow one the bottom bar's
+ * (a Library family through the Library's page).
+ */
 export async function section(page, name) {
-  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: new RegExp(`^${name}`) }).first().click();
+  if (!(await isV3(page))) {
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: new RegExp(`^${name}`) }).first().click();
+    return;
+  }
+  const v3name = { Intel: 'Briefings', Today: 'Today', Routine: 'Today', Plan: 'This week', Intake: 'Articles' }[name] ?? name;
+  if (await wideV3(page)) {
+    await page.getByRole('complementary').getByRole('button', { name: new RegExp(`^${v3name}`) }).first().click();
+    return;
+  }
+  const family = ['Briefings', 'Articles', 'Websites', 'Podcasts', 'Webinars', 'Takeaways'].includes(v3name);
+  const tab = family ? 'Library' : v3name === 'This week' ? 'Today' : v3name;
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: tab }).click();
+  if (family) await page.locator('.v3l-family').filter({ hasText: new RegExp(`^${v3name}`) }).click();
+  if (v3name === 'This week') await page.locator('.v3t').getByRole('button', { name: 'This week' }).first().click();
 }
 
 export async function toIntelligence(page) {
@@ -37,7 +58,7 @@ export async function toIntelligence(page) {
 }
 
 export async function toToday(page) {
-  await page.getByRole('tab', { name: /^Today$/ }).first().click();
+  await page.getByRole('tab', { name: /^(Today|Briefings)$/ }).first().click();
   await page.getByRole('button', { name: /Open edition/ }).first().waitFor();
 }
 
@@ -74,3 +95,13 @@ export function recordsOf(db) {
 
 /** The Paris time on screen, as the app judges it, for the report. */
 export const paris = iso => new Date(iso).toLocaleString('en-GB', { timeZone: 'Europe/Paris', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+/** The dark theme, as a person turns it on: Today's theme button in V3, the More menu before. */
+export async function setDark(page) {
+  if (await isV3(page)) {
+    await page.getByRole('button', { name: /Switch to dark theme/ }).click();
+    return;
+  }
+  await page.getByRole('button', { name: /^More/ }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'Dark theme' }).click();
+}

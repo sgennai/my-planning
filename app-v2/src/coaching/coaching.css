@@ -339,3 +339,12 @@
 @media (max-height: 520px) {
   .v3c-message { min-height: 140px; }
 }
+
+/* V3 03: the lesson's command, read only; the drill's own role. */
+.v3c-command { font-family: var(--v3c-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-weight: 600; cursor: text; }
+.v3c-inline-ico { width: 16px; height: 16px; vertical-align: -3px; margin-right: 2px; }
+.v3c-hint { margin: 6px 0 0; font-size: calc(14 * var(--v3c-px)); color: var(--v3c-ink-3); }
+.v3c-inline {
+  min-height: 44px; padding: 0; border: 0; background: none; font: inherit; font-weight: 650 !important;
+  color: var(--v3c-accent) !important; text-decoration: underline; text-underline-offset: 3px;
+}

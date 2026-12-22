@@ -42,12 +42,15 @@ interface Props {
   onRole: (role: Role) => void;
   onKit: (inKit: boolean) => void;
   onBack: () => void;
+  /** V3: only the drill, opened at once (the reader's shortcut); closing it calls onDone. */
+  direct?: boolean;
+  onDone?: () => void;
 }
 
 const sourceNameOf = (item: SavedInsight) => (isFromArticle(item) ? 'Article' : originOf(item));
 const dayText = (day: string) => `${dayNameShort(day)} ${formatDayCompact(day)}`;
 
-export function CoachingCard({ item, kit, saved, ctx, headId, onRole, onKit, onBack }: Props) {
+export function CoachingCard({ item, kit, saved, ctx, headId, onRole, onKit, onBack, direct = false, onDone }: Props) {
   const roleId = useId();
   const { role } = roleOf(kit, item);
   const inKit = kit.members.has(item.id);
@@ -56,8 +59,9 @@ export function CoachingCard({ item, kit, saved, ctx, headId, onRole, onKit, onB
   const sourceName = sourceNameOf(item);
   const sourceHere = ctx.sourceHere(item);
 
-  const [held, setDraft] = useState<DrillDraft | null>(() => readDraft(item.id));
-  const [open, setOpen] = useState(false);
+  // The reader's shortcut (direct) opens on the drill at once: the one under way for this takeaway, or a new one.
+  const [held, setDraft] = useState<DrillDraft | null>(() => readDraft(item.id) ?? (direct ? draftFrom() : null));
+  const [open, setOpen] = useState(direct);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const [consult, setConsult] = useState<InterviewRef | null>(null);
@@ -88,9 +92,9 @@ export function CoachingCard({ item, kit, saved, ctx, headId, onRole, onKit, onB
     setDraft(next);
   }, [ctx, item.id]);
 
-  const begin = (base?: Attempt) => {
+  function draftFrom(base?: Attempt): DrillDraft {
     const latest = base?.latest;
-    const next: DrillDraft = {
+    return {
       v: 1,
       takeawayId: item.id,
       attemptId: base?.attemptId ?? generateId(),
@@ -106,6 +110,10 @@ export function CoachingCard({ item, kit, saved, ctx, headId, onRole, onKit, onB
       interview: latest?.interview ?? null,
       startedAt: new Date().toISOString(),
     };
+  }
+
+  const begin = (base?: Attempt) => {
+    const next = draftFrom(base);
     if (draft && draft.attemptId !== next.attemptId) {
       if (!window.confirm('A drill is in progress on this device. Discard its draft and start this one?')) return;
       keep(next, true);
@@ -122,6 +130,7 @@ export function CoachingCard({ item, kit, saved, ctx, headId, onRole, onKit, onB
   // exists, so the focus goes there instead of being lost.
   const close = () => {
     setOpen(false);
+    if (direct) { onDone?.(); return; }
     requestAnimationFrame(() => {
       if (document.activeElement && document.activeElement !== document.body) return;
       (resumeRef.current ?? statusRef.current)?.focus({ preventScroll: true });
@@ -159,6 +168,7 @@ export function CoachingCard({ item, kit, saved, ctx, headId, onRole, onKit, onB
     setDraft(null);
     setOpen(false);
     ctx.onNote('Correction saved on this device');
+    if (direct) { onDone?.(); return; }
     requestAnimationFrame(() => statusRef.current?.focus({ preventScroll: false }));
   };
 
@@ -176,6 +186,16 @@ export function CoachingCard({ item, kit, saved, ctx, headId, onRole, onKit, onB
     discardDraft(item.id);
     setDraft(null);
   };
+
+  // The new attempt of the shortcut has its identity on this device before anything leaves it.
+  useEffect(() => {
+    if (direct && held && !readDraft(item.id)) writeDraft(held);
+  }, [direct, held, item.id]);
+  if (direct) {
+    return open && draft ? (
+      <DrillPanel draft={draft} item={item} words={words} sourceName={sourceName} note={item.note} options={options} saving={saving} onDraft={patch} onSave={save} onClose={close} />
+    ) : null;
+  }
 
   const back = sourceHere
     ? (label: string, primary = false) => (
@@ -281,6 +301,7 @@ export function CoachingCard({ item, kit, saved, ctx, headId, onRole, onKit, onB
       {open && draft && (
         <DrillPanel
           draft={draft}
+          item={item}
           words={words}
           sourceName={sourceName}
           note={item.note}

@@ -4,10 +4,12 @@
 // Every keystroke is kept in the draft, so a reload, going offline or leaving for ChatGPT loses nothing.
 import { useId, useRef, useState } from 'react';
 import { Panel } from './parts';
-import { roleInfo } from '../intelligence/kit';
+import { roleInfo, ROLES, type Role } from '../intelligence/kit';
 import { checkLink, projectLink, setProjectLink, type DrillDraft, type LinkProblem } from './drafts';
 import { findOption, longDay, type InterviewOption } from './corrections';
 import { DRILL_MINUTES, PROJECT_NAME, withNote } from './prompt';
+import { contextLine, messageFor, withContext } from './prompt';
+import type { SavedInsight } from '../intelligence/saved';
 import { PROJECT_SIMULATION } from './flag';
 import { IconCheck, IconChevronRight, IconCopy, IconExternal } from '../ui/icons';
 import { dayKeyOf } from '../routine/dates';
@@ -31,6 +33,8 @@ const LINK_PROBLEM: Record<LinkProblem, string> = {
 };
 
 export interface DrillPanelProps {
+  /** The takeaway, for the drill's own role and its context line. */
+  item?: SavedInsight;
   draft: DrillDraft;
   /** The words kept, as the drill quotes them. */
   words: string;
@@ -43,14 +47,25 @@ export interface DrillPanelProps {
   onClose: () => void;
 }
 
-export function DrillPanel({ draft, words, sourceName, note, options, saving, onDraft, onSave, onClose }: DrillPanelProps) {
+export function DrillPanel({ draft, item, words, sourceName, note, options, saving, onDraft, onSave, onClose }: DrillPanelProps) {
+  // The drill's own role: it starts from the meeting kit's and changing it here leaves the kit as it is. The
+  // text follows the role until you edit it; then it stays yours, with the new role's text one choice away.
+  const [kept, setKept] = useState<Role | null>(null);
+  const added = { note: draft.noteAdded, context: !!draft.contextAdded };
+  const chooseRole = (next: Role) => {
+    if (!item || next === draft.role) return;
+    const untouched = draft.message === messageFor(item, draft.role, added);
+    if (untouched) { setKept(null); onDraft({ role: next, message: messageFor(item, next, added) }); }
+    else { setKept(next); onDraft({ role: next }); }
+  };
+  const context = item ? contextLine(item) : '';
   const [status, setStatus] = useState<Status>(null);
   const [editingLink, setEditingLink] = useState(false);
   const [link, setLink] = useState(() => projectLink() ?? '');
   const [linkProblem, setLinkProblem] = useState<LinkProblem | null>(null);
   const [errors, setErrors] = useState<{ correction?: string; interview?: string }>({});
   const message = useRef<HTMLTextAreaElement | null>(null);
-  const ids = { message: useId(), link: useId(), correction: useId(), retest: useId(), linkBox: useId(), pick: useId(), status: useId() };
+  const ids = { role: useId(), roleNote: useId(), message: useId(), link: useId(), correction: useId(), retest: useId(), linkBox: useId(), pick: useId(), status: useId() };
   const role = roleInfo(draft.role);
   const hasLink = !!projectLink();
 
@@ -103,6 +118,18 @@ export function DrillPanel({ draft, words, sourceName, note, options, saving, on
       <Panel eyebrow={<>Coaching <span aria-hidden>/</span> {role.label}</>} title="ChatGPT drill" onClose={onClose} focusKey="drill">
         <p className="v3c-project">{PROJECT_NAME}</p>
         <p className="v3c-meta">Independent drill <span aria-hidden>·</span> {DRILL_MINUTES} min <span aria-hidden>·</span> {sourceName}</p>
+        {item && (
+          <>
+            <label className="v3c-label" htmlFor={ids.role}>Drill role</label>
+            <select id={ids.role} className="v3c-field v3c-select" value={draft.role} onChange={e => chooseRole(e.target.value as Role)} aria-describedby={ids.roleNote}>
+              {ROLES.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}
+            </select>
+            <p className="v3c-hint" id={ids.roleNote}>
+              {kept ? <>Your edited text is kept. <button type="button" className="v3c-inline" onClick={() => { onDraft({ message: messageFor(item, kept, added) }); setKept(null); }}>Use the {roleInfo(kept).label} text instead</button></>
+                : 'For this drill only: the meeting kit keeps its role.'}
+            </p>
+          </>
+        )}
         <label className="v3c-label" htmlFor={ids.message}>Message for ChatGPT</label>
         <textarea
           id={ids.message}
@@ -113,6 +140,11 @@ export function DrillPanel({ draft, words, sourceName, note, options, saving, on
           spellCheck
           aria-describedby={ids.status}
         />
+        {item && context && !draft.contextAdded && (
+          <button type="button" className="v3c-quiet" onClick={() => onDraft({ message: withContext(draft.message, item), contextAdded: true })}>
+            Add where it comes from
+          </button>
+        )}
         {note && !draft.noteAdded && (
           <button type="button" className="v3c-quiet" onClick={() => onDraft({ message: withNote(draft.message, note), noteAdded: true })}>
             Add my note to the message

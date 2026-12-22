@@ -124,6 +124,9 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/setupTests.ts'],
-    globals: true
+    globals: true,
+    // The suite describes the app as it is with V3 off (the way back by configuration); V3's own parts are
+    // tested by their components and modules, and the V3 build by the browser checks (pilot/checks).
+    env: { VITE_V3: 'false' },
   }
 })

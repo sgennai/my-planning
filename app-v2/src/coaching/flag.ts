@@ -1,6 +1,6 @@
-// The V3 Coaching pilot (ROUTINE V3 02), local and isolated: on only in a build made with VITE_V3=true.
-// Any other value, "false" included, or none, leaves the app exactly as it was.
-export const V3 = import.meta.env.VITE_V3 === 'true';
+// ROUTINE V3 (V3 03): on in every build unless it is made with VITE_V3=false, which leaves the app exactly
+// as it was before V3 (the way back by configuration, beside rolling back the deployment).
+export const V3 = import.meta.env.VITE_V3 !== 'false';
 
 /**
  * Where Open project goes in the pilot: a local page clearly marked as a simulation, never the address

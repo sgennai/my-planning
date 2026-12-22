@@ -24,6 +24,8 @@ export interface DrillDraft {
   message: string;
   /** Your note was added to the message by your choice. */
   noteAdded: boolean;
+  /** The source and its section, added by choice (V3 03). Absent in drafts kept before. */
+  contextAdded?: boolean;
   correction: string;
   retestOn: string;
   link: boolean;

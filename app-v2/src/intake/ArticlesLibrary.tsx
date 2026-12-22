@@ -12,6 +12,7 @@ import {
   FILTERS, SORTS, authorOf, descriptionOf, imageOf, likedOf, matchesFilter, matchesQuery, minutesOf, sortArticles, statusOf, titleOf,
   type Article, type Filter, type Reading, type Sort,
 } from './articles';
+import { V3 } from '../coaching/flag';
 import type { LibraryStatus } from './useArticles';
 
 type Mode = 'list' | 'bento';
@@ -103,7 +104,7 @@ export function ArticlesLibrary({ articles, status, reading, onRetry, onOpen }: 
       <div className="ik-library">
         <header className="ik-intro">
           <div>
-            <p className="ik-eyebrow">Intake · Articles</p>
+            <p className="ik-eyebrow">{V3 ? 'Library · Articles' : 'Intake · Articles'}</p>
             <h1 className="ik-title">Reading library</h1>
             <p className="ik-sub">
               {articles === null ? 'Opening your library…' : (
