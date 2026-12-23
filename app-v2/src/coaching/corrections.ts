@@ -180,6 +180,17 @@ export function revise(attempt: Attempt, change: Partial<Pick<CorrectionRecord, 
   }, now);
 }
 
+/**
+ * Two devices changed one correction: the version you choose becomes a new save that replaces both heads;
+ * both stay on record (history). The one way to settle it, from Takeaways or from Coaching.
+ */
+export function keepHead(attempt: Attempt, head: CorrectionRecord, revId: string, now = new Date()): CorrectionRecord {
+  return makeCorrection({
+    takeawayId: head.takeawayId, attemptId: attempt.attemptId, revId, supersedes: attempt.heads.map(h => h.revId),
+    role: head.role, correction: head.correction, retestOn: head.retestOn, interview: head.interview, archived: head.archived,
+  }, now);
+}
+
 /** Deleting for real: every save of the attempt goes (the sync sends each removal); nothing else is touched. */
 export function withoutAttempt(content: unknown[] | undefined, attemptId: string): unknown[] {
   return (content || []).filter(r => !(isCorrection(r) && r.attemptId === attemptId));

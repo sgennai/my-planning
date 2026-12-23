@@ -67,12 +67,15 @@ function swallowSameSpot(ms = 450) {
   window.setTimeout(() => kinds.forEach(k => document.removeEventListener(k, stop, true)), ms);
 }
 
-export function Panel({ eyebrow, title, onClose, children, label, focusKey }: {
+export function Panel({ eyebrow, title, onClose, children, label, focusKey, back, className }: {
   eyebrow: ReactNode; title: string; onClose: () => void; children: ReactNode;
   /** The panel's name for assistive technology, when the title alone says too little. */
   label?: string;
   /** Changes when the panel shows another state: the focus goes to its title again. */
   focusKey?: string;
+  /** A page inside the panel (V3.1, Settings): "‹ Settings" back to the one it came from, in the eyebrow's place. */
+  back?: { label: string; onBack: () => void };
+  className?: string;
 }) {
   const titleId = useId();
   const scrim = useRef<HTMLDivElement | null>(null);
@@ -119,9 +122,11 @@ export function Panel({ eyebrow, title, onClose, children, label, focusKey }: {
   }, [onClose]);
   return (
     <div className="v3c-scrim" ref={scrim} onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="v3c-panel" role="dialog" aria-modal="true" aria-labelledby={label ? undefined : titleId} aria-label={label} ref={box} onKeyDown={onKeyDown}>
+      <div className={`v3c-panel${className ? ` ${className}` : ''}`} role="dialog" aria-modal="true" aria-labelledby={label ? undefined : titleId} aria-label={label} ref={box} onKeyDown={onKeyDown}>
         <div className="v3c-panel-head">
-          <p className="v3c-eyebrow">{eyebrow}</p>
+          {back
+            ? <button type="button" className="v3c-back" onClick={back.onBack}><span aria-hidden>‹</span>{back.label}</button>
+            : <p className="v3c-eyebrow">{eyebrow}</p>}
           <button type="button" className="v3c-close" onClick={onClose} aria-label="Close"><IconX /></button>
         </div>
         <h2 className="v3c-panel-title" id={titleId} tabIndex={-1}>{title}</h2>

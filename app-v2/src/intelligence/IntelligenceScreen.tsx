@@ -25,7 +25,7 @@ import '../styles/memo.css';
 import '../styles/today.css';
 import '../styles/takeaways.css';
 import '../styles/intel-jour-et-verre.css';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type CSSProperties, type ReactNode } from 'react';
 import { FEEDS, feedById, type FeedId } from './feeds';
 import { useFeeds } from './useFeeds';
 import { useEdgeFade } from './useEdgeFade';
@@ -200,9 +200,20 @@ interface Props {
   onOpenArticle?: (target: { bookmarkId: number; annotationId: string | null; anchor: PassageAnchor | null }) => void;
   /** V3: the view to show, or one edition of a feed, each request once (its key). */
   request?: { view: 'today' | 'saved' | FeedId; edition?: string | null; section?: string | null; key: number } | null;
+  /**
+   * V3.1: Briefings, V3's one list by date, drawn in place of the reading queue (its bar, reader, history, search
+   * and Takeaways unchanged). Absent, the reading queue as before.
+   */
+  TodayList?: ComponentType<TodayListApi & Record<string, unknown>>;
+  /** What V3 adds to the list's own props (its way back, the briefings habit). */
+  todayListProps?: Record<string, unknown>;
+}
+export interface TodayListApi {
+  states: ReturnType<typeof useFeeds>['states']; reading: ReturnType<typeof readingIndex>; refreshing: boolean; today: string; now: number;
+  onOpen: (e: Edition) => void; onToggleRead: (e: Edition) => void; onHistory: (feedId: FeedId) => void; onRetry: () => void;
 }
 
-export function IntelligenceScreen({ data, onPersist, onOpenArticle, request = null }: Props) {
+export function IntelligenceScreen({ data, onPersist, onOpenArticle, request = null, TodayList, todayListProps }: Props) {
   const { states, refreshed, refreshing, refresh } = useFeeds();
   const phone = useMatches(PHONE);
   const portrait = useMatches(PORTRAIT);
@@ -543,7 +554,8 @@ export function IntelligenceScreen({ data, onPersist, onOpenArticle, request = n
   const navTab = (v: View) => ({ id: v, label: tabLabel(v), count: v === 'saved' ? saved.length : undefined });
   const nav = (tools: ReactNode, lead?: ReactNode, inert?: boolean) => (
     <IntelligenceNav
-      feeds={FEED_TABS.map(navTab)}
+      // V3.1 on a phone: the feeds are reached from Briefings' list; their tabs, cut at the edge, are left out.
+      feeds={TodayList && phone ? [] : FEED_TABS.map(navTab)}
       more={MORE_TABS.map(navTab)}
       view={view}
       onOpen={switchView}
@@ -557,7 +569,7 @@ export function IntelligenceScreen({ data, onPersist, onOpenArticle, request = n
     />
   );
   // What the open tab shows, named by it.
-  const panel = VIEWS.includes(view) ? { id: PANEL, role: 'tabpanel', 'aria-labelledby': tabId(view) } : {};
+  const panel = VIEWS.includes(view) && !(TodayList && phone && isFeed(view)) ? { id: PANEL, role: 'tabpanel', 'aria-labelledby': tabId(view) } : {};
   const searchButton = (
     <button
       type="button"
@@ -595,8 +607,10 @@ export function IntelligenceScreen({ data, onPersist, onOpenArticle, request = n
   );
   const noteLine = note && <div key={note.at} className="intel-note" role="status">{note.text}</div>;
   const keptItem = V3 && justKept && edition?.driveFileId === justKept.driveFileId && view !== 'saved' ? saved.find(x => x.id === justKept.id) : null;
-  const keptBar = keptItem && (
-    <div className="intel-kept" role="region" aria-label="Kept in Takeaways">
+  // V3.1: under the question just kept, in the reading (nothing covers the next question); the floating bar
+  // stays only for what has no place of its own in the edition (a selection).
+  const keptPanel = (inline: boolean) => keptItem && (
+    <div className={`intel-kept${inline ? ' is-inline' : ''}`} role="region" aria-label="Kept in Takeaways">
       <p className="intel-kept-text" role="status"><b>Kept in Takeaways.</b> <span>Practise it now, or keep reading.</span></p>
       <div className="intel-kept-actions">
         <button type="button" className="intel-kept-btn is-primary" onClick={() => setDrillFor(keptItem.id)}>ChatGPT drill</button>
@@ -605,6 +619,12 @@ export function IntelligenceScreen({ data, onPersist, onOpenArticle, request = n
       </div>
     </div>
   );
+  const keptHere = useCallback((input: SaveInput) => (
+    keptItem && edition && findSaved(saved, edition, input)?.id === keptItem.id ? keptPanel(true) : null
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  ), [keptItem, edition, saved]);
+  const keptInline = !!keptItem && (keptItem.kind === 'labelled' || keptItem.kind === 'term');
+  const keptBar = keptItem && !keptInline ? keptPanel(false) : null;
   const drillItem = DirectDrill && drillFor ? saved.find(x => x.id === drillFor) : null;
   const drillView = drillItem && DirectDrill && (
     <Suspense fallback={null}>
@@ -618,9 +638,11 @@ export function IntelligenceScreen({ data, onPersist, onOpenArticle, request = n
   );
   // Today and Takeaways are the memos' paper, light in both themes (today.css, takeaways.css);
   // Search is named for its theme.
-  const pageClass = view === 'today' ? ' intel--today' : view === 'saved' ? ' intel--saved' : view === 'search' ? ' intel--search' : '';
+  // V3.1: Briefings is V3's own list, in the app's theme (todayView).
+  const v3List = view === 'today' && !!TodayList;
+  const pageClass = v3List ? ' intel--v3list' : view === 'today' ? ' intel--today' : view === 'saved' ? ' intel--saved' : view === 'search' ? ' intel--search' : '';
   // Jour & verre beyond the memos (Phase 2): what is light in both themes always, the rest in the light theme.
-  const jvPage = JOUR_ET_VERRE_2 && (view === 'today' || view === 'saved' || !dark) ? ' intel--jv' : '';
+  const jvPage = !v3List && JOUR_ET_VERRE_2 && (view === 'today' || view === 'saved' || !dark) ? ' intel--jv' : '';
   const jvSheet = JOUR_ET_VERRE_2 && !dark ? ' intel--jv-sheet' : '';
 
   const list = (head: ReactNode) => (
@@ -685,6 +707,7 @@ export function IntelligenceScreen({ data, onPersist, onOpenArticle, request = n
       saved={saved}
       onToggleRead={() => toggleRead(edition)}
       onToggleSave={toggleSaveHere}
+      keptHere={V3 ? keptHere : undefined}
       onPosition={onPosition}
       startAt={startAt}
       resume={resume}
@@ -750,6 +773,9 @@ export function IntelligenceScreen({ data, onPersist, onOpenArticle, request = n
         loading={!Object.keys(refreshed).length}
       />
     )
+    : v3List
+    ? TodayList && <TodayList {...todayListProps} states={states} reading={reading} refreshing={refreshing} today={today} now={now}
+        onOpen={e => openEdition(e)} onToggleRead={markRead} onHistory={id => switchView(id)} onRetry={refresh} />
     : view === 'today'
     ? (
       <TodayView

@@ -122,10 +122,25 @@ export function V3Shell({ route, onRoute, dark, sync, actions, briefingsUnread =
     read();
     return () => { watch.disconnect(); cancelAnimationFrame(frame); };
   }, [route, dark, bare]);
-  // Each place opens at its top.
-  useEffect(() => { mainRef.current?.scrollTo({ top: 0 }); }, [route]);
+  // Each place opens at its top; back on Today from one of its places (This week, the Routine dashboard), Today
+  // is where you left it (V3.1).
+  const scrolls = useRef<Partial<Record<Route, number>>>({});
+  const shownRoute = useRef(route);
+  useLayoutEffect(() => {
+    const main = mainRef.current;
+    if (!main) return;
+    const from = shownRoute.current;
+    shownRoute.current = route;
+    const back = route === 'today' && (from === 'week' || from === 'routine') ? scrolls.current.today ?? 0 : 0;
+    main.scrollTo({ top: 0 });
+    if (back) requestAnimationFrame(() => requestAnimationFrame(() => main.scrollTo({ top: back })));
+  }, [route]);
 
-  const main = <DockContext.Provider value={api}><main className="shell-main v3s-main" ref={mainRef}>{children}</main></DockContext.Provider>;
+  const main = (
+    <DockContext.Provider value={api}>
+      <main className="shell-main v3s-main" ref={mainRef} onScroll={e => { scrolls.current[shownRoute.current] = e.currentTarget.scrollTop; }}>{children}</main>
+    </DockContext.Provider>
+  );
   if (bare) return <div className="v3s is-bare">{main}</div>;
 
   return (
@@ -162,7 +177,7 @@ export function V3Shell({ route, onRoute, dark, sync, actions, briefingsUnread =
             <button type="button" className="v3s-item" onClick={actions.onReview}><IconReview className="v3s-ico" /><span>Weekly review</span></button>
             <button type="button" className="v3s-account" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(m => !m)}>
               <span className="v3s-avatar" aria-hidden>MP</span>
-              <span className="v3s-account-text"><b>My Planning</b><small className={line.alert ? 'is-alert' : undefined}>{line.text}</small></span>
+              <span className="v3s-account-text"><b>My Planning</b><small className={line.alert ? 'is-alert' : undefined} title={line.text}>{line.short}</small></span>
               <IconChevronDown className="v3s-chev" />
             </button>
             <AccountMenu open={menu} onClose={() => setMenu(false)} actions={actions} dark={dark} sync={sync} go={go} anchor="side" />
@@ -174,7 +189,9 @@ export function V3Shell({ route, onRoute, dark, sync, actions, briefingsUnread =
         {!wide && (
           <nav className="v3s-bottom" aria-label="Sections">
             {TABS.map(({ tab: t, route: r, label, Icon }) => (
-              <button key={t} type="button" className="v3s-tab" aria-current={t === tab ? 'page' : undefined} onClick={() => go(r)}>
+              // This week and the Routine dashboard are Today's places, not Today: the tab says where they belong
+              // without claiming to be the screen (V3.1); the screen's own title and "‹ Today" do the rest.
+              <button key={t} type="button" className={`v3s-tab${t === tab && route !== r ? ' is-parent' : ''}`} aria-current={t === tab && (route === r || t !== 'today') ? 'page' : undefined} onClick={() => go(r)}>
                 <Icon className="v3s-ico" /><span>{label}</span>
               </button>
             ))}

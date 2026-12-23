@@ -1,6 +1,6 @@
 // V3 03: Career's map, the Library's podcasts and webinars, and the agenda's calendars.
 import { describe, expect, it } from 'vitest';
-import { CAREER, ELSEWHERE, unmapped } from './career';
+import { CAREER, ELSEWHERE, unmapped, careerStep, careerFacts } from './career';
 import { DEFAULT_MODULES } from '../modules/seed-modules';
 import { cleanUrl, itemsOf, isItem, newItem, patchItem, withItem, withoutItem } from './library';
 import { agendaFor, personalOf, withPersonal, PERSONAL_ID } from './agenda';
@@ -86,5 +86,32 @@ describe("a day's agenda", () => {
     const saturday = agendaFor({}, new Date(2027, 2, 27, 12), { household: feed(ics('d0', 'Market', '20270327T080000Z', '20270327T090000Z')) }, { work: false });
     expect(sunday.find(i => i.title === 'Market')?.start).toBe(9 * 60);
     expect(saturday.find(i => i.title === 'Market')?.start).toBe(9 * 60);
+  });
+});
+
+describe('Career, V3.1: a precise first step, then the work to resume', () => {
+  const entry = (id: string) => CAREER.find(e => e.id === id)!;
+  it('starts with a precise step when nothing is done, and counts nothing for an opening', () => {
+    const data = { practiceItems: [{ id: 'q1', track: 'interview', prompt: 'Why this role?' }, { id: 'q2', track: 'interview', prompt: 'Your biggest deal?' }], stories: [{ id: 's1', title: 'Turnaround', createdAt: '2026-12-01T09:00:00Z' }] };
+    expect(careerStep(entry('interview-preparation'), data)).toEqual({ resumed: false, step: { label: 'Choose a question', action: 'practice', track: 'interview' } });
+    expect(careerFacts(entry('interview-preparation'), data)).toEqual(['0 of 2 questions practised', '1 story saved']);
+    expect(careerStep(entry('pitch-stories'), data)).toMatchObject({ resumed: true, step: { action: 'story-bank', mode: 'stories', label: 'Continue: “Turnaround”' } });
+    expect(careerStep(entry('linkedin'), {})).toEqual({ resumed: false, step: { label: 'Start a draft', action: 'create' } });
+    expect(careerStep(entry('certifications'), {}).step).toEqual({ label: 'Choose a module in Setup', action: 'setup' });
+  });
+  it('resumes the latest question practised or answered, by id, in its track', () => {
+    const data = { practiceItems: [
+      { id: 'q1', track: 'interview', prompt: 'Why this role?', lastPracticedAt: '2026-12-03T10:00:00Z', updatedAt: '2026-12-03T10:00:00Z' },
+      { id: 'q2', track: 'interview', prompt: 'Your biggest deal?', answer: { coreMessage: 'Closed a bank' }, updatedAt: '2026-12-10T10:00:00Z' },
+      { id: 'q3', track: 'sales', prompt: 'Qualify a deal', lastPracticedAt: '2026-12-20T10:00:00Z' },
+      { id: 'q4', track: 'interview', prompt: 'Opened only', updatedAt: '2026-12-21T10:00:00Z' },
+    ] };
+    expect(careerStep(entry('interview-preparation'), data)).toEqual({ resumed: true, step: { label: 'Continue: “Your biggest deal?”', detail: 'answer edited 10 Dec', action: 'practice', track: 'interview', question: 'q2' } });
+    expect(careerStep(entry('complex-b2b-sales'), data).step).toMatchObject({ question: 'q3', detail: 'practised 20 Dec' });
+    expect(careerFacts(entry('interview-preparation'), data)[0]).toBe('1 of 3 questions practised');
+  });
+  it('resumes the latest draft in Create', () => {
+    const data = { create: { posts: [{ id: 'p1', hook: 'Agents in banking', status: 'drafting', updatedAt: '2026-12-12T09:00:00Z' }, { id: 'p2', hook: 'Old', status: 'published', updatedAt: '2026-12-20T09:00:00Z' }] } };
+    expect(careerStep(entry('linkedin'), data)).toEqual({ resumed: true, step: { label: 'Continue the draft “Agents in banking”', detail: 'edited 12 Dec', action: 'create' } });
   });
 });

@@ -12,6 +12,7 @@
   --v3-line: rgba(26, 33, 54, .094); --v3-edge: rgba(26, 33, 54, .184);
   --v3-accent: #5945ce; --v3-selected: #ebe8fc; --v3-action: #5b46de; --v3-action-hover: #4c37d1;
   --v3-success: #08785a; --v3-amber: #985400; --v3-sky: #2f67b0; --v3-track: #eceaf5;
+  --v3-slate: #4b556b; --v3-teal: #0b6e69;
   --v3-glass: rgba(251, 251, 253, .97);
   --v3-rail-w: clamp(218px, 17vw, 266px);
   --v3-margin: clamp(26px, 3.55vw, 78px);
@@ -33,6 +34,7 @@
   --v3-line: rgba(255, 255, 255, .086); --v3-edge: rgba(255, 255, 255, .15);
   --v3-accent: #b0a7ff; --v3-selected: #2a2742; --v3-action: #614cdb; --v3-action-hover: #6f5be6;
   --v3-success: #60d7ae; --v3-amber: #f7b76e; --v3-sky: #8ebeff; --v3-track: #32333c;
+  --v3-slate: #b9c2d6; --v3-teal: #6ad8cf;
   --v3-glass: rgba(23, 24, 30, .96);
   color-scheme: dark;
 }
@@ -117,6 +119,7 @@
   font-size: calc(11.5 * var(--v3-px)) !important; font-weight: 600; color: var(--v3-subtle) !important;
 }
 .v3s-tab[aria-current='page'] { background: var(--v3-selected); color: var(--v3-accent) !important; }
+.v3s-tab.is-parent:not([aria-current]) { color: var(--v3-accent) !important; }
 @media (orientation: landscape) and (max-height: 520px) {
   .v3s-tab { flex-direction: row; min-height: 44px; gap: 7px; }
 }
@@ -246,3 +249,19 @@
 .v3s .intel-note { left: calc(50% + var(--v3-side-w) / 2); bottom: calc(max(var(--v3-bottom-h), env(safe-area-inset-bottom)) + 16px); }
 .v3s .intel-selsave { left: calc(50% + var(--v3-side-w) / 2); bottom: calc(max(var(--v3-bottom-h), env(safe-area-inset-bottom)) + 72px); }
 .v3s .intel-kept { bottom: calc(max(var(--v3-bottom-h), env(safe-area-inset-bottom)) + 16px); }
+
+/* This week (V3.1): its own title, the way back to Today where there is no sidebar, the weather set up on
+   demand, and what a filter hides said where it hides it. */
+.v3s .plan-screen .plan-back {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin: -8px 0 2px -8px; padding: 0 10px 0 6px;
+  border: 0; border-radius: 10px; background: none; color: var(--v3-accent); font-size: 16px; font-weight: 600; cursor: pointer;
+}
+.v3s .plan-screen .plan-back span { font-size: 1.5em; line-height: 1; margin-top: -2px; }
+.v3s .plan-screen .plan-v3-title { margin: 0 0 4px; font-size: calc(30 * var(--v3-px)); font-weight: 700; letter-spacing: -.02em; line-height: 1.1; color: var(--ink); }
+.v3s .plan-screen .plan-weather-setup { min-height: 44px; }
+.v3s .plan-filter-scope {
+  margin: 0 0 12px; padding: 10px 12px; border-radius: 10px;
+  background: color-mix(in srgb, var(--v3-amber) 12%, transparent); color: var(--ink); font-size: 14px; line-height: 1.45;
+}
+.v3s .plan-upnext .plan-filter-scope { margin: 10px 0 0; }
+@media (max-width: 760px) { .v3s .plan-screen .plan-v3-title { font-size: calc(26 * var(--v3-px)); } }

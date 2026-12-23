@@ -19,7 +19,7 @@ import { dayKeyFromLocalDate } from '../routine/dates';
 import { WeatherStrip, InboxModal, SettingsModal, WeeklyResetOverlay } from '../ui/widgets';
 import { hasReviewDraft } from '../ui/review-draft';
 import { scheduleModuleBlocks } from '../modules/generator';
-import { useCalendarFeeds, shownOnDevice, setShownOnDevice, useShownOnDevice } from '../v3/agenda';
+import { useCalendarFeeds, setShownOnDevice, useShownOnDevice } from '../v3/agenda';
 
 const PLAN_KEY = k => `my-planning-v3-plan-${k}`;
 const recallPlan = k => { try { return sessionStorage.getItem(PLAN_KEY(k)); } catch { return null; } };
@@ -85,7 +85,7 @@ export function MicroTracker({ tracker, onToggle, viewDate }) {
 // `v3` (ROUTINE V3's This week): the week first, Work hidden unless shown on this device, Personal beside
 // Household, the calendars read from V3's shared store, and Todoist only written when you add a task (opening
 // the week sends nothing). Settings, the Inbox and the weekly review are the shell's. Without it, as before.
-export function CalendarScreen({ data, saving, lastSyncedAt, error, onReload, onSignOut, onPersist, onOpenPractice, onOpenModules, onOpenIntake, onOpenCreate, pendingCalAction, onClearPendingAction, v3 = null as null | { onSettings: () => void; onReview: () => void; onInbox: () => void; onWeather?: () => void; onBack?: (() => void) | null } }) {
+export function CalendarScreen({ data, saving, lastSyncedAt, error, onReload, onSignOut, onPersist, onOpenPractice, onOpenModules, onOpenIntake, onOpenCreate, pendingCalAction, onClearPendingAction, v3 = null as null | { onSettings: () => void; onReview: () => void; onInbox: () => void; onWeather?: () => void; onBack?: (() => void) | null; onEditHabit?: (id: string) => void } }) {
   const isMobile = useMediaQuery('(max-width: 759px)');
   const now = useTickingClock(60000);
 
@@ -151,11 +151,9 @@ export function CalendarScreen({ data, saving, lastSyncedAt, error, onReload, on
   const [weatherVisible, setWeatherVisible] = useState(false);
   const [heroVisible, setHeroVisible] = useState(true); // daily=true, weekly=false by default
   // V3: each calendar shown or not as this device keeps it (Settings, "Show in agenda"); Routine as you left it.
-  const [calendarToggles, setCalendarToggles] = useState(() => (v3
-    ? { routine: recallPlan('routine') !== 'hidden', work: shownOnDevice('work'), household: shownOnDevice('household'), personal: shownOnDevice('personal') }
-    : { routine: true, work: true, household: true, personal: true }));
+  const [togglesHere, setCalendarToggles] = useState(() => ({ routine: !v3 || recallPlan('routine') !== 'hidden', work: true, household: true, personal: true }));
   const shownHere = useShownOnDevice();
-  useEffect(() => { if (v3) setCalendarToggles(t => ({ ...t, ...shownHere })); }, [v3, shownHere]);
+  const calendarToggles = useMemo(() => (v3 ? { ...togglesHere, ...shownHere } : togglesHere), [v3, togglesHere, shownHere]);
   const [todosExpanded, setTodosExpanded] = useState(true);
   const [calendarsExpanded, setCalendarsExpanded] = useState(true);
 
@@ -1712,6 +1710,7 @@ export function CalendarScreen({ data, saving, lastSyncedAt, error, onReload, on
         onDeleteItem={deleteRoutineItem}
         onSetOverride={setOverride}
         categoryStyles={categoryStyles}
+        onEditDefault={v3?.onEditHabit}
       />
     )}
 

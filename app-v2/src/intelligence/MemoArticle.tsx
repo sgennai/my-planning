@@ -13,16 +13,18 @@ import type { Presentation, Labelled, Term } from './present';
 import type { Related } from './related';
 import { asideNote } from './artifacts';
 import { memoOrder, memoTopics, challengeLead, memoBrand, two } from './memo';
-import { MemoEnd, MemoHead, MemoReadTime, MemoSave, RefFold, RelatedFold, Topics } from './MemoParts';
+import { KeptHere, MemoEnd, MemoHead, MemoReadTime, MemoSave, RefFold, RelatedFold, Topics } from './MemoParts';
 
 function Question({ item, section }: { item: Labelled; section: Section }) {
+  const input = { kind: 'labelled' as const, sectionId: section.id, sectionTitle: section.title, label: item.label, text: item.text };
   return (
     <div className="memo-question">
       <div className="memo-question-top">
         <h3 className="memo-question-label"><Markdown inline>{item.label}</Markdown></h3>
-        <MemoSave name={item.label.toLowerCase()} input={{ kind: 'labelled', sectionId: section.id, sectionTitle: section.title, label: item.label, text: item.text }} />
+        <MemoSave name={item.label.toLowerCase()} input={input} keptBelow />
       </div>
       <blockquote><Markdown>{item.text}</Markdown></blockquote>
+      <KeptHere inputs={[input]} />
     </div>
   );
 }

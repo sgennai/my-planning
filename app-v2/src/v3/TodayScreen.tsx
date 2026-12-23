@@ -4,7 +4,7 @@
 // activities; a simple habit is ticked and unticked with one tap, a set keeps its Undo, and opening a
 // lesson, a brief or a link ticks nothing. The full dashboard (photos, timers, links, the editor) is one tap
 // away. Days are Paris days, across the clock changes. Today keeps the day plans as the dashboard does.
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import {
   buildCompletionIndex, resolveActivity, activitiesForDay, dayProgressFromRows, weekProgress, toggleActivity, setSetCount,
   type ResolvedActivity,
@@ -17,11 +17,11 @@ import { dayKeyOf, type DayKey } from '../routine/dates';
 import { useClock } from '../ui/useClock';
 import { IconSun, IconMoon } from '../ui/icons';
 import { LessonPanel } from '../coaching/LessonPanel';
-import { useCalendarFeeds, useWorkShown, agendaFor, clock, lasting, withPersonal } from './agenda';
+import { useCalendarFeeds, useShownOnDevice, agendaFor, clock, lasting } from './agenda';
+import { withDayExceptions, clearDayException, leadHabit } from './day';
 import { AccountMenu, type MenuActions } from './Shell';
 import { syncLine, type SyncState } from './sync-line';
 import { IconArrowRight, IconChevronDown, IconMenu, IconPlus, IconCoaching, IconCheckCircle } from './icons';
-import { Panel } from '../coaching/parts';
 import type { FeedId } from '../intelligence/feeds';
 import type { Route } from './routes';
 import './today.css';
@@ -37,6 +37,7 @@ type Data = Record<string, unknown> & {
   calendars?: Record<string, string>;
 };
 
+const parisMinutes = (d: Date) => { const [h, m] = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Paris' }).format(d).split(':').map(Number); return h * 60 + m; };
 const parisHour = (d: Date) => Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Paris' }).format(d));
 const greeting = (d: Date) => { const h = parisHour(d); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
 const longDate = (d: Date) => new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' }).format(d);
@@ -52,14 +53,24 @@ interface Props {
   dark: boolean;
   sync: SyncState;
   actions: MenuActions;
+  /** Settings on a calendar's page (Personal set up, a calendar that couldn't be read). */
+  onCalendarSettings: (k: 'personal' | 'household' | 'work') => void;
 }
 
-/** A habit's tile takes its category's tone, as on the design board; the others keep the accent. */
+/** A habit's tile takes its category's tone, as on the design board, each of the six with its own (V3.1). */
 const TONE: Partial<Record<string, string>> = {
   nourishment: 'var(--v3-amber)', body: 'var(--v3-sky)', recovery: 'var(--v3-success)', mind: 'var(--v3-accent)',
+  work: 'var(--v3-slate)', open: 'var(--v3-teal)',
 };
+const CATEGORY_NAME: Record<string, string> = { nourishment: 'Nourishment', body: 'Body', recovery: 'Recovery', mind: 'Mind', work: 'Work', open: 'Open' };
+const PHONE = '(max-width: 760px)';
+function usePhone() {
+  const [phone, setPhone] = useState(() => window.matchMedia(PHONE).matches);
+  useEffect(() => { const m = window.matchMedia(PHONE); const f = () => setPhone(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []);
+  return phone;
+}
 
-export function TodayScreen({ data, onPersist, onRoute, onOpenBriefing, onInbox, wide, dark, sync, actions }: Props) {
+export function TodayScreen({ data, onPersist, onRoute, onOpenBriefing, onInbox, wide, dark, sync, actions, onCalendarSettings }: Props) {
   const minute = useClock(60_000);
   const now = useMemo(() => new Date(minute), [minute]);
   const today: DayKey = dayKeyOf(now);
@@ -79,17 +90,19 @@ export function TodayScreen({ data, onPersist, onRoute, onOpenBriefing, onInbox,
     });
   }, [log, activities, today, onPersist]);
 
+  // This week's exceptions for the day count here as they do in the agenda (day.ts).
+  const overrides = data.overrides as Parameters<typeof withDayExceptions>[2];
   const rows: ResolvedActivity[] = useMemo(() => {
-    const all = activitiesForDay(activities, today, 'routine').map(a => resolveActivity(a, index, today));
+    const all = withDayExceptions(activitiesForDay(activities, today, 'routine').map(a => resolveActivity(a, index, today)), today, overrides, index);
     return [...all.filter(r => r.activity.required !== false), ...all.filter(r => r.activity.required === false)];
-  }, [activities, index, today]);
+  }, [activities, index, today, overrides]);
   const progress = useMemo(() => dayProgressFromRows(rows), [rows]);
   const week = useMemo(() => weekProgress(activities, index, today, today), [activities, index, today]);
 
   const toggle = useCallback((a: RoutineActivity) => {
     onPersist(current => {
       const currentLog = (current.progressLog || EMPTY) as unknown[];
-      return { ...current, progressLog: toggleActivity(currentLog, a, today, buildCompletionIndex(currentLog)), lastModified: new Date().toISOString() };
+      return clearDayException({ ...current, progressLog: toggleActivity(currentLog, a, today, buildCompletionIndex(currentLog)), lastModified: new Date().toISOString() }, a.id, today);
     });
   }, [onPersist, today]);
 
@@ -151,10 +164,11 @@ export function TodayScreen({ data, onPersist, onRoute, onOpenBriefing, onInbox,
               onOpen={onOpenBriefing}
             />
           </Suspense>
+          {/* On a Mac and an iPad the agenda sits under the briefings, in the shorter column (V3.1). */}
+          <AgendaCard data={data} now={now} onWeek={() => onRoute('week')} onSettings={actions.onSettings} onCalendarSettings={onCalendarSettings} />
         </div>
         <div className="v3t-col">
-          <RoutineCard rows={rows} progress={progress} week={week.days} today={today} onTap={tap} onOpen={() => onRoute('routine')} />
-          <AgendaCard data={data} now={now} onPersist={onPersist} onWeek={() => onRoute('week')} onSettings={actions.onSettings} />
+          <RoutineCard rows={rows} progress={progress} week={week.days} today={today} nowMin={parisMinutes(now)} onTap={tap} onOpen={() => onRoute('routine')} />
         </div>
       </div>
 
@@ -187,23 +201,35 @@ function metaOf(row: ResolvedActivity): string | null {
   return null;
 }
 
-function RoutineCard({ rows, progress, week, today, onTap, onOpen }: {
+function RoutineCard({ rows, progress, week, today, nowMin, onTap, onOpen }: {
   rows: ResolvedActivity[]; progress: ReturnType<typeof dayProgressFromRows>; week: { key: string; completed: number; total: number; isFuture: boolean }[];
-  today: DayKey; onTap: (r: ResolvedActivity) => void; onOpen: () => void;
+  today: DayKey; nowMin: number; onTap: (r: ResolvedActivity) => void; onOpen: () => void;
 }) {
+  const phone = usePhone();
   const [showDone, setShowDone] = useState(false);
-  const pending = rows.filter(r => !r.done && !r.skipped);
+  const [showAll, setShowAll] = useState(false);
+  const lead = useMemo(() => leadHabit(rows, nowMin), [rows, nowMin]);
+  // The lead habit first, once: never listed again below it (V3.1).
+  const pending = rows.filter(r => !r.done && !r.skipped && r !== lead?.row);
   const done = rows.filter(r => r.done || r.skipped);
-  const row = (r: ResolvedActivity) => {
+  // A phone shows the lead and two more; the whole list, optional ones included, is one tap away.
+  const compact = phone && !showAll;
+  const shownPending = compact ? pending.filter(r => r.activity.required !== false).slice(0, 2) : pending;
+  const hidden = pending.length - shownPending.length;
+  const row = (r: ResolvedActivity, cls = '') => {
     const meta = metaOf(r);
     const optional = r.activity.required === false;
     const state = r.done ? 'Done' : r.skipped ? 'Set aside' : 'Not done';
     return (
-      <li key={r.activity.id} className={`v3t-habit${r.done ? ' is-done' : ''}`}>
-        <span className="v3t-habit-ico" style={{ '--t': TONE[r.activity.category] } as CSSProperties} aria-hidden><ActivityIcon name={r.activity.icon} fallback={iconFor(r.activity)} /></span>
+      <li key={r.activity.id} className={`v3t-habit${r.done ? ' is-done' : ''}${cls}`}>
+        <span className="v3t-habit-ico" style={{ '--t': TONE[r.activity.category] } as CSSProperties}>
+          <ActivityIcon name={r.activity.icon} fallback={iconFor(r.activity)} /><span className="v3-vh">{CATEGORY_NAME[r.activity.category] || r.activity.category}</span>
+        </span>
         <span className="v3t-habit-text">
+          {cls && lead && <small className="v3t-lead-when">{lead.when === 'now' ? 'Now' : lead.when === 'next' ? 'Up next' : lead.when === 'due' ? 'Still to do' : 'Next'}{lead.at ? ` · ${lead.at}` : ''}</small>}
           <span>{r.activity.title}</span>
           {optional && <small>Optional</small>}
+          {r.skipped && !r.done && <small>Set aside</small>}
         </span>
         {meta && <span className="v3t-habit-meta">{meta}</span>}
         <button
@@ -240,27 +266,35 @@ function RoutineCard({ rows, progress, week, today, onTap, onOpen }: {
           );
         })}
       </ol>
-      {pending.length ? <ul className="v3-rows v3t-habits">{pending.map(row)}</ul> : <p className="v3-empty v3t-all">Everything required today is done.</p>}
-      {done.length > 0 && (
+      {lead ? (
+        <ul className="v3-rows v3t-habits" aria-label="Up next in Routine">{row(lead.row, ' is-lead')}</ul>
+      ) : <p className="v3-empty v3t-all">Everything required today is done.</p>}
+      {shownPending.length > 0 && <ul className="v3-rows v3t-habits">{shownPending.map(r => row(r))}</ul>}
+      {phone && (hidden > 0 || showAll) && (
+        <button type="button" className="v3t-more is-all" aria-expanded={showAll} onClick={() => setShowAll(s => !s)}>
+          {showAll ? 'Show fewer' : `Show all habits (${hidden} more${pending.some(r => r.activity.required === false) ? ', optional included' : ''})`}
+          <IconChevronDown className={showAll ? 'is-open' : undefined} />
+        </button>
+      )}
+      {done.length > 0 && (!phone || showAll) && (
         <>
           <button type="button" className="v3t-more" aria-expanded={showDone} onClick={() => setShowDone(s => !s)}>
             <IconChevronDown className={showDone ? 'is-open' : undefined} />{showDone ? 'Hide completed' : `Show completed (${done.length})`}
           </button>
-          {showDone && <ul className="v3-rows v3t-habits">{done.map(row)}</ul>}
+          {showDone && <ul className="v3-rows v3t-habits">{done.map(r => row(r))}</ul>}
         </>
       )}
     </section>
   );
 }
 
-function AgendaCard({ data, now, onPersist, onWeek, onSettings }: {
-  data: Data; now: Date; onPersist: Props['onPersist']; onWeek: () => void; onSettings: () => void;
+function AgendaCard({ data, now, onWeek, onSettings, onCalendarSettings }: {
+  data: Data; now: Date; onWeek: () => void; onSettings: () => void; onCalendarSettings: Props['onCalendarSettings'];
 }) {
   const feeds = useCalendarFeeds(data.calendars, data.content);
-  const work = useWorkShown();
-  const items = useMemo(() => agendaFor(data as never, now, feeds.cache, { work, personalColor: feeds.personal?.color }), [data, now, feeds.cache, work, feeds.personal]);
-  const [adding, setAdding] = useState(false);
-  const failed = (['household', 'personal'] as const).filter(k => feeds.cache[k]?.error);
+  const onDevice = useShownOnDevice();
+  const items = useMemo(() => agendaFor(data as never, now, feeds.cache, { ...onDevice, personalColor: feeds.personal?.color }), [data, now, feeds.cache, onDevice, feeds.personal]);
+  const failed = (['household', 'personal'] as const).filter(k => feeds.cache[k]?.error && onDevice[k]);
   const shown = items.slice(0, 7);
   return (
     <section className="v3-card v3t-agenda" aria-labelledby="v3t-agenda-title">
@@ -282,39 +316,15 @@ function AgendaCard({ data, now, onPersist, onWeek, onSettings }: {
       {items.length > shown.length && <button type="button" className="v3-link" onClick={onWeek}>{items.length - shown.length} more in This week</button>}
       {failed.map(k => (
         <p key={k} className="v3-note is-warn" role="status">
-          {k === 'household' ? 'Household' : 'Personal'} calendar couldn't be refreshed{feeds.cache[k]?.lastFetched ? ` · as of ${feeds.cache[k]!.lastFetched.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : ''}.
+          {k === 'household' ? 'Household' : 'Personal'} calendar couldn't be refreshed{feeds.cache[k]?.lastFetched ? ` · as of ${feeds.cache[k]!.lastFetched.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : ''}.{' '}
+          <button type="button" className="v3-link" onClick={() => onCalendarSettings(k)}>Check in Settings</button>
         </p>
       ))}
       {!feeds.configured.proxy ? (
         <p className="v3-note">Calendars are set up in Settings. <button type="button" className="v3-link" onClick={onSettings}>Open Settings</button></p>
       ) : !feeds.configured.personal && (
-        <button type="button" className="v3-link" onClick={() => setAdding(true)}>Set up your personal calendar</button>
+        <button type="button" className="v3-link" onClick={() => onCalendarSettings('personal')}>Set up your personal calendar</button>
       )}
-      {adding && <PersonalCalendarPanel onClose={() => setAdding(false)} onSave={url => { onPersist(d => ({ ...d, content: withPersonal(d.content as unknown[], url), lastModified: new Date().toISOString() })); setAdding(false); }} />}
     </section>
-  );
-}
-
-function PersonalCalendarPanel({ onClose, onSave }: { onClose: () => void; onSave: (url: string) => void }) {
-  const [url, setUrl] = useState('');
-  const [error, setError] = useState('');
-  const field = useRef<HTMLInputElement | null>(null);
-  const save = () => {
-    const v = url.trim();
-    if (!/^(https|webcal):\/\//i.test(v)) { setError('Paste the calendar\'s private address (iCal, https or webcal).'); field.current?.focus(); return; }
-    onSave(v.replace(/^webcal:/i, 'https:'));
-  };
-  return (
-    <Panel eyebrow="This week" title="Personal calendar" onClose={onClose}>
-      <p className="v3c-meta">Its events show in Today and This week, beside Household. Work stays hidden unless you show it in This week. Your Todoist tasks are not a calendar and never show here.</p>
-      <label className="v3c-label" htmlFor="v3t-personal">Calendar address (iCal)</label>
-      <input id="v3t-personal" ref={field} className="v3c-field" type="url" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false}
-        placeholder="https://…/basic.ics" value={url} onChange={e => { setUrl(e.target.value); setError(''); }} aria-invalid={!!error || undefined} aria-describedby="v3t-personal-help" />
-      <p className={`v3c-help${error ? ' is-error' : ''}`} id="v3t-personal-help">{error || 'Read through the calendar proxy, like your other calendars. It syncs to your devices.'}</p>
-      <div className="v3c-row">
-        <button type="button" className="v3c-btn is-primary" onClick={save}>Save calendar</button>
-        <button type="button" className="v3c-btn" onClick={onClose}>Cancel</button>
-      </div>
-    </Panel>
   );
 }

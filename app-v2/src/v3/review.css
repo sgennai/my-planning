@@ -1,0 +1,90 @@
+/*
+  V3.1 (2, "Settings, Inbox et Weekly review"): the weekly review and the full settings window, kept as they
+  work, drawn as V3's panels in V3 (.v3s only; the app before V3 is unchanged). An opaque reading surface in
+  the theme's palette; no grain, no glass behind the words. The weekly review: each phase named in full and
+  where it stands ("Phase 1 of 5"), the 1 to 10 note in two rows of five, targets of 44px, fields of 16px,
+  colours that read on the surface (the phases' own colours stay as a thin mark). The settings window: the
+  same opaque surface; on a phone its backup and restore stack.
+*/
+.v3s .reset-overlay { background: var(--v3-canvas); color: var(--v3-text); font-family: inherit; }
+.v3s .reset-overlay::before, .v3s .reset-overlay::after { display: none; }
+.v3s .reset-wrap { max-width: 760px; padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
+.v3s .reset-header { gap: 16px; margin-bottom: 24px; }
+.v3s .reset-header > div > div:last-child { font-size: calc(24 * var(--v3-px)) !important; font-weight: 700; letter-spacing: -.015em !important; }
+.v3s .reset-eyebrow { font-size: calc(12 * var(--v3-px)); font-weight: 700; letter-spacing: .14em; color: var(--v3-accent); }
+.v3s .reset-exit {
+  flex: none; min-height: 44px; padding: 0 16px; border: 1px solid var(--v3-edge); border-radius: 12px; background: var(--v3-panel);
+  color: var(--v3-text); font-family: inherit; font-size: calc(15 * var(--v3-px)); font-weight: 650; letter-spacing: 0;
+}
+.v3s .reset-resumed { margin: -8px 0 20px; font-size: calc(14 * var(--v3-px)); color: var(--v3-secondary); }
+.v3s .reset-resumed-clear { color: var(--v3-accent); font-weight: 600; }
+.v3s .reset-progress-total { height: 4px; border-radius: 2px; background: var(--v3-track); }
+.v3s .reset-progress-total-fill { background: var(--v3-action); border-radius: 2px; }
+
+/* Every phase named in full: the tabs wrap rather than run off the edge. */
+.v3s .reset-phase-tabs { flex-wrap: wrap; gap: 8px; overflow: visible; margin-bottom: 22px; padding: 0; }
+.v3s .reset-phase-tab {
+  min-height: 44px; padding: 0 14px; border: 1px solid var(--v3-line) !important; border-radius: 999px; background: var(--v3-panel) !important;
+  color: var(--v3-secondary); font-family: inherit; font-size: calc(13 * var(--v3-px)); font-weight: 650; letter-spacing: .04em; white-space: normal; text-align: left;
+}
+.v3s .reset-phase-tab.active { border-color: var(--v3-accent) !important; background: var(--v3-selected) !important; color: var(--v3-accent); }
+.v3s .reset-phase-bar { flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+.v3s .reset-phase-bar > div:first-child { flex: 1 1 220px; min-width: 0; }
+.v3s .reset-phase-label { color: var(--v3-text) !important; font-size: calc(17 * var(--v3-px)); font-weight: 700; letter-spacing: .06em; overflow-wrap: anywhere; }
+.v3s .reset-phase-meta { font-family: inherit; font-size: calc(14 * var(--v3-px)); color: var(--v3-secondary); }
+.v3s .reset-phase-meta::before { content: 'Phase '; }
+.v3s .reset-timer { color: var(--v3-text) !important; font-size: calc(34 * var(--v3-px)); }
+.v3s .reset-timer.warning { color: var(--v3-amber) !important; }
+.v3s .reset-timer-btn {
+  min-height: 44px; padding: 0 16px; border: 1px solid var(--v3-edge) !important; border-radius: 12px; background: var(--v3-panel) !important;
+  color: var(--v3-text) !important; font-family: inherit; font-size: calc(14 * var(--v3-px)); font-weight: 650; letter-spacing: .02em; text-transform: none;
+}
+.v3s .reset-phase-progress { height: 3px; border-radius: 2px; background: var(--v3-track); }
+
+/* Prompts, notes and fields. */
+.v3s .reset-prompts { gap: 26px; }
+.v3s .reset-prompt-label { font-style: normal; font-size: calc(16 * var(--v3-px)); line-height: 1.5; color: var(--v3-text); }
+.v3s .reset-prompt-num { color: var(--v3-accent) !important; font-size: calc(13 * var(--v3-px)); font-weight: 700; }
+.v3s .reset-input, .v3s .reset-story-input {
+  border: 1px solid var(--v3-edge); border-radius: 12px; background: var(--v3-panel); color: var(--v3-text);
+  font-family: inherit; font-size: max(16px, calc(16 * var(--v3-px)));
+}
+.v3s .reset-story-input { padding: 10px 12px; }
+.v3s .reset-input:focus, .v3s .reset-story-input:focus { border-color: var(--v3-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--v3-accent) 24%, transparent); }
+/* The note from 1 to 10: two rows of five. */
+.v3s .reset-scale { display: grid; grid-template-columns: repeat(5, minmax(44px, 64px)); gap: 8px; }
+.v3s .reset-scale-btn {
+  width: auto; height: 48px; border: 1px solid var(--v3-line); border-radius: 12px; background: var(--v3-panel);
+  color: var(--v3-text); font-family: inherit; font-size: calc(16 * var(--v3-px)); font-weight: 650;
+}
+.v3s .reset-scale-btn.active { border-color: var(--v3-accent); background: var(--v3-selected); color: var(--v3-accent); }
+.v3s .reset-scorecard-row { flex-wrap: wrap; gap: 8px 16px; border-radius: 12px; background: var(--v3-panel); border: 1px solid var(--v3-line); margin-bottom: 8px; }
+.v3s .reset-scorecard-label { width: auto; flex: 1 1 160px; font-size: calc(15 * var(--v3-px)); color: var(--v3-text); }
+.v3s .reset-scorecard-btn { width: 44px; height: 44px; border: 1px solid var(--v3-line); border-radius: 10px; background: var(--v3-panel); color: var(--v3-text); font-family: inherit; font-size: calc(15 * var(--v3-px)); }
+.v3s .reset-scorecard-rating { font-size: calc(13 * var(--v3-px)); color: var(--v3-secondary); font-style: normal; }
+.v3s .reset-story-block { border-radius: 12px; background: var(--v3-panel); border: 1px solid var(--v3-line); margin-bottom: 8px; }
+.v3s .reset-story-label { color: var(--v3-accent); font-size: calc(12 * var(--v3-px)); }
+.v3s .reset-nav { gap: 12px; border-top-color: var(--v3-line); }
+.v3s .reset-nav :is(.btn-primary, .btn-secondary) { min-height: 48px; padding: 0 20px; border-radius: 12px; font-family: inherit; font-size: calc(16 * var(--v3-px)); font-weight: 650; }
+.v3s .reset-nav .btn-primary { border: 0; background: var(--v3-action) !important; color: #fff; }
+.v3s .reset-nav .btn-secondary { border: 1px solid var(--v3-edge); background: var(--v3-panel); color: var(--v3-text); }
+.v3s .reset-saved-card { border-radius: 16px; background: var(--v3-panel); border-top-color: var(--v3-success); }
+.v3s .reset-saved-eyebrow { color: var(--v3-success); }
+.v3s .reset-saved-text { font-style: normal; color: var(--v3-secondary); }
+@media (max-width: 600px) {
+  .v3s .reset-phase-bar > div:last-child { text-align: left !important; }
+  .v3s .reset-timer-controls { justify-content: flex-start; }
+  .v3s .reset-scale { grid-template-columns: repeat(5, 1fr); }
+  .v3s .reset-nav { flex-wrap: wrap; }
+  .v3s .reset-nav > button { flex: 1 1 140px; }
+}
+
+/* The full settings window (Advanced settings): opaque, the theme's surface, nothing of the page behind. */
+.v3s .modal-backdrop { background: rgba(12, 13, 18, .5); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.v3s .settings-modal { background: var(--v3-panel) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; color: var(--v3-text); }
+.v3s .settings-modal :is(.sm-card, .sm-tabs) { background: var(--v3-inset) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+.v3s .settings-modal .sm-input { font-size: max(16px, 1em); }
+@media (max-width: 600px) {
+  .v3s .settings-modal .sm-card > div[style*='display: flex'] { flex-direction: column; }
+  .v3s .settings-modal .sm-btn { width: 100%; box-sizing: border-box; justify-content: center; text-align: center; white-space: normal; }
+}

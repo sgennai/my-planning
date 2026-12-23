@@ -23,7 +23,7 @@ export function RoutineItemPopover(props: PopoverProps) {
   return <ItemPopover {...props} item={item} />;
 }
 
-function ItemPopover({ context, item, overrides, onClose, onUpdateItem, onDeleteItem, onSetOverride, categoryStyles }: any) {
+function ItemPopover({ context, item, overrides, onClose, onUpdateItem, onDeleteItem, onSetOverride, categoryStyles, onEditDefault }: any) {
   const CATS = categoryStyles || CATEGORY_STYLES;
 
   const date = new Date(context.date);
@@ -182,8 +182,9 @@ function ItemPopover({ context, item, overrides, onClose, onUpdateItem, onDelete
             <span>Edit this occurrence</span>
             <span className="modal-btn-hint">{dayName}, {dateStr} only</span>
           </button>
-          <button className="modal-btn" onClick={() => setMode('edit_future_routine')}>
-            <span>Edit future routine</span>
+          {/* V3.1: a habit's default is changed in Routine's one editor (onEditDefault); this day's exceptions stay here. */}
+          <button className="modal-btn" onClick={() => (onEditDefault ? (onClose(), onEditDefault(item.id)) : setMode('edit_future_routine'))}>
+            <span>{onEditDefault ? 'Edit in Routine' : 'Edit future routine'}</span>
             <span className="modal-btn-hint">applies to future weeks</span>
           </button>
         </div>

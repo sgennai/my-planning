@@ -7,8 +7,8 @@
 import { useMemo, useState } from 'react';
 import { LessonPanel } from '../coaching/LessonPanel';
 import {
-  attemptsOf, correctionsIn, historyOf, interviewOptions, findOption, longDay, revise, withCorrection, withoutAttempt, refLabel,
-  type Attempt,
+  attemptsOf, correctionsIn, historyOf, interviewOptions, findOption, longDay, revise, withCorrection, withoutAttempt, refLabel, keepHead,
+  type Attempt, type CorrectionRecord,
 } from '../coaching/corrections';
 import { readDraft } from '../coaching/drafts';
 import { savedOf, originOf, isFromArticle, type SavedInsight } from '../intelligence/saved';
@@ -31,8 +31,10 @@ const FILTERS: { id: Filter; label: string }[] = [
 ];
 const dayText = (d: string) => `${dayNameShort(d)} ${formatDayCompact(d)}`;
 
-export function CoachingScreen({ data, onPersist, onRoute, onOpenBriefing }: {
+export function CoachingScreen({ data, onPersist, onRoute, onOpenBriefing, onOpenArticle }: {
   data: Data; onPersist: Persist; onRoute: (r: Route) => void; onOpenBriefing: (feedId: FeedId, edition: string | null, section?: string | null) => void;
+  /** An article in Articles, at the passage when its place was kept (V3.1). */
+  onOpenArticle: (target: { bookmarkId: number; annotationId: string | null; anchor: unknown }) => void;
 }) {
   const [lesson, setLesson] = useState(false);
   const [filter, setFilter] = useState<Filter>('all');
@@ -94,6 +96,8 @@ export function CoachingScreen({ data, onPersist, onRoute, onOpenBriefing }: {
                 optionLabel={a.latest.interview ? findOption(options, a.latest.interview)?.label ?? null : null} today={today}
                 onOpenTakeaway={() => onRoute('takeaways')}
                 onSource={item => item && onOpenBriefing(item.feedId as FeedId, item.driveFileId, item.sectionId)}
+                onArticle={item => item?.source && onOpenArticle({ bookmarkId: item.source.bookmarkId, annotationId: item.source.annotationId ?? null, anchor: item.source.anchor ?? null })}
+                onKeep={head => write(c => withCorrection(c, keepHead(a, head, generateId())))}
                 onRevise={change => write(c => withCorrection(c, revise(a, change, generateId())))}
                 onDelete={() => write(c => withoutAttempt(c, a.attemptId))} />
             ))}
@@ -110,12 +114,16 @@ export function CoachingScreen({ data, onPersist, onRoute, onOpenBriefing }: {
   );
 }
 
-function CorrectionCard({ attempt, records, item, optionLabel, today, onOpenTakeaway, onSource, onRevise, onDelete }: {
+function CorrectionCard({ attempt, records, item, optionLabel, today, onOpenTakeaway, onSource, onArticle, onKeep, onRevise, onDelete }: {
   attempt: Attempt; records: ReturnType<typeof correctionsIn>; item: SavedInsight | null; optionLabel: string | null; today: string;
-  onOpenTakeaway: () => void; onSource: (item: SavedInsight | null) => void;
+  onOpenTakeaway: () => void; onSource: (item: SavedInsight | null) => void; onArticle: (item: SavedInsight | null) => void;
+  onKeep: (head: CorrectionRecord) => void;
   onRevise: (change: Parameters<typeof revise>[1]) => void; onDelete: () => void;
 }) {
   const [history, setHistory] = useState(false);
+  // One choice per conflict: a second tap (a double click) before the list redraws writes nothing.
+  const [chosen, setChosen] = useState<string | null>(null);
+  const article = item && isFromArticle(item) ? item.source! : null;
   const earlier = historyOf(records, attempt);
   const c = attempt.latest;
   const due = c.retestOn && c.retestOn <= today;
@@ -124,18 +132,27 @@ function CorrectionCard({ attempt, records, item, optionLabel, today, onOpenTake
       <p className="v3co-meta">{dayText(attempt.day)} · {roleInfo(c.role).label}{c.archived ? ' · archived' : ''}</p>
       {attempt.conflict ? (
         <div className="v3co-conflict" role="group" aria-label="Changed on two devices">
-          <p className="v3co-warn">Changed on two devices. Both versions are kept; choose one in Takeaways › Use in conversation.</p>
-          {attempt.heads.map(h => <p key={h.revId} className="v3co-text">{h.correction}</p>)}
+          <p className="v3co-warn">Changed on two devices. Both versions are kept until you choose; the other stays in the earlier versions.</p>
+          {attempt.heads.map(h => (
+            <div key={h.revId} className="v3co-version">
+              <p className="v3co-text">{h.correction}</p>
+              <p className="v3co-meta">Saved {dayText(h.day)}, {new Date(h.savedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' })}</p>
+              <button type="button" className="v3-btn" disabled={!!chosen} onClick={() => { if (chosen) return; setChosen(h.revId); onKeep(h); }}>Keep this version</button>
+            </div>
+          ))}
         </div>
       ) : <p className="v3co-text">{c.correction}</p>}
       <p className="v3co-meta">
         {item ? <>From “{listTextOf(item)}” · {originOf(item)}</> : 'Its takeaway is no longer in Takeaways: the correction stays here.'}
       </p>
+      {article && !article.anchor && <p className="v3co-meta">Its passage has no saved place: the article opens at its start.</p>}
       {c.retestOn && <p className={`v3co-retest${due ? ' is-due' : ''}`}>{due ? 'Retest due · ' : 'Retest on '}{longDay(c.retestOn)}</p>}
       {c.interview && <p className="v3co-meta">Interview Prep · {refLabel(c.interview)} · {optionLabel ?? 'not on this device'}</p>}
       <div className="v3co-actions">
         {item && <button type="button" className="v3-btn" onClick={onOpenTakeaway}>Open the takeaway</button>}
         {item && !isFromArticle(item) && <button type="button" className="v3-btn" onClick={() => onSource(item)}>{item.sectionId ? 'Back to section' : 'Back to the brief'}</button>}
+        {article && article.anchor && <button type="button" className="v3-btn" onClick={() => onArticle(item)}>Back to the passage</button>}
+        {article && !article.anchor && <button type="button" className="v3-btn" onClick={() => onArticle(item)}>Open the article</button>}
         {c.interview && <button type="button" className="v3-link" onClick={() => onRevise({ interview: null })}>Unlink from Interview Prep</button>}
         <button type="button" className="v3-link" onClick={() => onRevise({ archived: !c.archived })}>{c.archived ? 'Bring back' : 'Archive'}</button>
         <button type="button" className="v3-link v3co-delete" onClick={() => {

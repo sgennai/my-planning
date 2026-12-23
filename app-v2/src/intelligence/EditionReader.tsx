@@ -95,9 +95,10 @@ function CopyButton({ markdown, label }: { markdown: string; label: string }) {
 }
 
 function SaveButton({ input, name }: { input: SaveInput; name: string }) {
-  const { savedItem, toggleSave } = useEditionActions();
+  const { savedItem, toggleSave, keptHere } = useEditionActions();
   const saved = !!savedItem(input);
   return (
+    <>
     <button
       type="button"
       className={`intel-chipbtn intel-chipbtn--save${saved ? ' on' : ''}`}
@@ -107,6 +108,8 @@ function SaveButton({ input, name }: { input: SaveInput; name: string }) {
     >
       <IconBookmark /><span>{saved ? 'Saved' : 'Save'}</span>
     </button>
+    {keptHere?.(input)}
+    </>
   );
 }
 
@@ -247,6 +250,8 @@ interface Props {
   saved?: SavedInsight[];
   onToggleRead?: () => void;
   onToggleSave?: (input: SaveInput) => void;
+  /** V3.1: the kept panel, under what was just kept (context.ts). */
+  keptHere?: (input: SaveInput) => ReactNode;
   /** How far down (0–1), in which section, and the place to reopen at, as you scroll. */
   onPosition?: (progress: number, section: string | null, place: Place) => void;
   /** Open at this section rather than the top (sent there: a takeaway, a search result). */
@@ -325,7 +330,7 @@ function topOfPlace(el: HTMLElement, ids: string[], stuck: number, p: Place): nu
 
 function Reader({
   edition, scroller, onNote, heroActions = true, reading, saved = [], onToggleRead, onToggleSave, onPosition, startAt, resume, flags = [],
-  related = [], onOpenRelated, fill,
+  related = [], onOpenRelated, fill, keptHere,
 }: Props) {
   const memo = edition.feedId === 'enterprise-ai-challenge';
   // Where the briefing ends, before what follows it (Related): reading to here is reading it all.
@@ -372,7 +377,8 @@ function Reader({
     savedItem: input => findSaved(saved, edition, input),
     toggleSave: input => onToggleSave?.(input),
     note: onNote,
-  }), [saved, edition, onToggleSave, onNote]);
+    keptHere,
+  }), [saved, edition, onToggleSave, onNote, keptHere]);
 
   // A memo's place sits a little below its bar, as the prototype's anchors do.
   const memoGap = memo || !!sales || !!engagement ? MEMO_GAP : 0;

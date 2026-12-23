@@ -772,7 +772,10 @@ export function SettingsModal({ calendars, icsCache, icsRefreshing, onUpdate, on
               <div className="sm-eyebrow">Data & Storage (Local IndexedDB)</div>
               <div className="sm-card">
                 <div className="sm-hint" style={{ marginBottom: 12 }}>
-                  Your data is stored exclusively on this device. Export a backup regularly.
+                  {categoriesOnly
+                    // V3.1: what is true (Settings, Sync and backup, says it in full).
+                    ? 'Saved on this device first, and sent to your other devices when sync is set up. A backup file is yours to keep.'
+                    : 'Your data is stored exclusively on this device. Export a backup regularly.'}
                 </div>
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button className="sm-btn primary" onClick={handleExport}>Download Backup (JSON)</button>

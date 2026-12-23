@@ -104,8 +104,8 @@ export function ArticlesLibrary({ articles, status, reading, onRetry, onOpen }: 
       <div className="ik-library">
         <header className="ik-intro">
           <div>
-            <p className="ik-eyebrow">{V3 ? 'Library · Articles' : 'Intake · Articles'}</p>
-            <h1 className="ik-title">Reading library</h1>
+            <p className="ik-eyebrow">{V3 ? 'Library' : 'Intake · Articles'}</p>
+            <h1 className="ik-title">{V3 ? 'Articles' : 'Reading library'}</h1>
             <p className="ik-sub">
               {articles === null ? 'Opening your library…' : (
                 <>
@@ -121,7 +121,9 @@ export function ArticlesLibrary({ articles, status, reading, onRetry, onOpen }: 
           </div>
         </header>
 
-        <div className="ik-controls">
+        {/* V3.1: the connection's state before the filters; with nothing to filter, no search, no counters at zero. */}
+        {V3 && <StatusLine status={status} onRetry={onRetry} empty={!all.length} />}
+        {(!V3 || all.length > 0) && <div className="ik-controls">
           <label className="ik-search">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg>
             <input
@@ -140,16 +142,16 @@ export function ArticlesLibrary({ articles, status, reading, onRetry, onOpen }: 
               {SORTS.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
             </select>
           </label>
-        </div>
-        <div className="ik-filters" role="group" aria-label="Show">
+        </div>}
+        {(!V3 || all.length > 0) && <div className="ik-filters" role="group" aria-label="Show">
           {FILTERS.filter(f => f.id !== 'removed' || counts.removed > 0).map(f => (
             <button key={f.id} type="button" className={f.id === 'archived' ? 'is-instapaper' : undefined} aria-pressed={prefs.filter === f.id} onClick={() => set({ filter: f.id })}>
               {f.label}<span className="ik-count"><span className="ik-vh">, </span>{counts[f.id]}</span>
             </button>
           ))}
-        </div>
+        </div>}
 
-        <StatusLine status={status} onRetry={onRetry} empty={!all.length} />
+        {!V3 && <StatusLine status={status} onRetry={onRetry} empty={!all.length} />}
 
         {articles !== null && (shown.length ? (
           <ol className={`ik-articles ik-articles--${prefs.mode}`}>
@@ -225,7 +227,10 @@ function StatusLine({ status, onRetry, empty }: { status: LibraryStatus; onRetry
   if (e) {
     const text = {
       offline: empty ? "You're offline, and this device has no copy of your library yet." : "Offline. Showing the copy on this device.",
-      'not-configured': "Instapaper isn't connected yet: its access token (INSTAPAPER_ACCESS_TOKEN) isn't set on the server.",
+      'not-configured': V3
+        // V3.1: what it means for you, not the server's variable; it says nothing of an outage.
+        ? "Instapaper isn't connected to My Planning yet, so your saved articles can't be brought in here. Nothing is lost on Instapaper."
+        : "Instapaper isn't connected yet: its access token (INSTAPAPER_ACCESS_TOKEN) isn't set on the server.",
       'auth-failed': 'Instapaper refused the access token. Generate a new one on Instapaper and store it again.',
       'rate-limited': 'Instapaper asked to slow down. Try again in a minute.',
     }[e.code as string] ?? "Couldn't sync with Instapaper.";

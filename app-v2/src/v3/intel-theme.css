@@ -1,0 +1,83 @@
+/*
+  ROUTINE V3.1 (2, "Takeaways"): in V3, the Library's lists, filters and cards follow the app's theme. Takeaways
+  was drawn light in both themes ("Jour & verre", INT-60), and in the dark theme a title that took the theme's
+  ink sat on a white card (1.09:1). Here, under the dark theme, the notebook takes V3's dark palette through
+  the tokens it already speaks (--jv-*, --tk-*, --v3c-*), and the few colours written out get theirs. The
+  edition's paper (the memo reader) keeps its own light reading surface, chosen apart from the theme. Only V3
+  (.v3s) is touched: the app before V3 reads as it did.
+*/
+:root[data-theme='dark'] .v3s .intel.intel--saved.intel--jv {
+  --jv-bg-base: #0f1014;
+  --jv-ink: #f4f4f8;
+  --jv-ink-2: #e3e4eb;
+  --jv-body: #c8c9d4;
+  --jv-coverage: #b9bbc8;
+  --jv-muted: #aeb0bf;
+  --jv-subtle: #a2a4b4;
+  --jv-dot: #5a5c6b;
+  --jv-indigo: #b0a7ff;
+  --jv-indigo-strong: #c4bdff;
+  --jv-cyan-strong: #86d6e8;
+  --jv-cyan-text: #86d6e8;
+  --jv-due-text: #f7b76e;
+  --jv-kept-text: #60d7ae;
+  --jv-on-accent: #16171e;
+  --jv-glass-panel: #17181e;
+  --jv-glass-button: #1f2027;
+  --jv-glass-toggle: #24252d;
+  --jv-glass-input: #121318;
+  --jv-glass-tab-active: #2a2b34;
+  --jv-glass-row-selected: #1f1d30;
+  --jv-glass-chip: #1b1c23;
+  --jv-glass-footer: rgba(23, 24, 30, .96);
+  --jv-line-1: rgba(255, 255, 255, .06);
+  --jv-line-2: rgba(255, 255, 255, .09);
+  --jv-line-3: rgba(255, 255, 255, .11);
+  --jv-line-4: rgba(255, 255, 255, .17);
+  --jv-border-tab-active: rgba(255, 255, 255, .2);
+  --jv-border-row-selected: rgba(176, 167, 255, .5);
+  --jv-selected-tint: linear-gradient(135deg, rgba(176, 167, 255, .12), rgba(134, 214, 232, .04));
+  --jv-shadow-tab-active: none;
+  --jv-shadow-row-selected: none;
+  --jv-read-bg: #1b2822;
+  --jv-read-line: #29392f;
+  --jv-read-edge: #3b5a4a;
+  --jv-read-accent: #7fb79b;
+  --jv-read-ink: #a8d5bf;
+  --jv-read-deep: #9cc9b2;
+  /* What the notebook kept from before (feed health, counts) in the app's tokens. */
+  --ink: var(--jv-ink);
+  --ink-2: var(--jv-body);
+  --ink-3: var(--jv-muted);
+  --surface: var(--jv-glass-panel);
+  --hairline: var(--jv-line-2);
+  color-scheme: dark;
+  background: var(--jv-bg-base);
+}
+:root[data-theme='dark'] .v3s .intel.intel--saved :is(.intel-reader, .intel-list) { background: transparent; }
+/* The few colours written out: "due" amber, "reviewed" and "added" green, and the review dots. */
+:root[data-theme='dark'] .v3s .intel--saved :is(.tk-dueline, .tk-status.is-due, .tk-review.is-due) { color: var(--jv-due-text); }
+:root[data-theme='dark'] .v3s .intel--saved .tk-status.is-reviewed { color: var(--jv-kept-text); }
+:root[data-theme='dark'] .v3s .intel--saved .tk .tk-btn.is-soft { background: #15271f; border-color: #2a4a3c; color: var(--jv-kept-text); }
+:root[data-theme='dark'] .v3s .intel--saved .tk-review > i { background: var(--jv-dot); }
+:root[data-theme='dark'] .v3s .intel--saved .tk-review.is-on > i { background: var(--jv-kept-text); }
+:root[data-theme='dark'] .v3s .intel--saved .tk-review.is-due > i { background: var(--jv-due-text); }
+:root[data-theme='dark'] .v3s .intel--saved .tk :is(.tk-search, .tk-input, .tk-note) { color-scheme: dark; }
+
+/* The Coaching card in Use in conversation: V3's dark panel, as its windows have. */
+:root[data-theme='dark'] .v3s .intel--saved .v3c {
+  --v3c-bg: #0f1014;
+  --v3c-panel: #191a20;
+  --v3c-ink: #f4f4f8;
+  --v3c-ink-2: #d0d1da;
+  --v3c-ink-3: #a7a9b7;
+  --v3c-line: #30323c;
+  --v3c-field: #121318;
+  --v3c-accent: #b0a7ff;
+  --v3c-soft: #262338;
+  --v3c-saved: #5fd4a6;
+  --v3c-warn: #f2b562;
+  --v3c-shadow: none;
+}
+:root[data-theme='dark'] .v3s .intel--saved .v3c-card { color-scheme: dark; }
+:root[data-theme='dark'] .v3s .intel--saved .v3c-card > .v3c-field { background-color: var(--v3c-field); }

@@ -370,13 +370,15 @@ interface Props {
   dayExceptions?: (rows: ResolvedActivity[], date: DayKey, index: ReturnType<typeof buildCompletionIndex>) => ResolvedActivity[];
   /** V3: what else a tap changes (a tap on a habit This week set aside for the day brings it back). */
   afterToggle?: (next: RoutineScreenData, activityId: string, date: DayKey) => RoutineScreenData;
+  /** V3.1: opens the editor on this activity ("Edit in Routine" from This week). */
+  editActivityId?: string | null;
 }
 
-export function RoutineScreen({ data, onPersist, dayExceptions, afterToggle }: Props) {
+export function RoutineScreen({ data, onPersist, dayExceptions, afterToggle, editActivityId = null }: Props) {
   const now = useMinuteClock();
   const today = useMemo(() => dayKeyOf(now), [now]);
   const [viewDate, setViewDate] = useState<DayKey>(today);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(!!editActivityId);
   const [timerFor, setTimerFor] = useState<RoutineActivity | null>(null);
 
   const [intro, setIntro] = useState(true);
@@ -598,6 +600,7 @@ export function RoutineScreen({ data, onPersist, dayExceptions, afterToggle }: P
           activities={activities}
           onSave={saveActivities}
           onClose={() => setSettingsOpen(false)}
+          initialId={editActivityId}
         />
       )}
     </div>

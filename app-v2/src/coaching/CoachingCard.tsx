@@ -12,7 +12,7 @@ import { noteKindOf } from '../intelligence/notebook';
 import { generateId } from '../ui/helpers';
 import { dayKeyOf, dayNameShort, formatDayCompact } from '../routine/dates';
 import {
-  attemptsFor, correctionId, correctionsIn, findOption, interviewOptions, longDay, makeCorrection, refLabel, withCorrection,
+  attemptsFor, correctionId, correctionsIn, findOption, interviewOptions, longDay, makeCorrection, refLabel, withCorrection, keepHead,
   type Attempt, type CorrectionRecord, type InterviewRef,
 } from './corrections';
 import { clearDraft, discardDraft, readDraft, writeDraft, type DrillDraft } from './drafts';
@@ -174,10 +174,7 @@ export function CoachingCard({ item, kit, saved, ctx, headId, onRole, onKit, onB
 
   /** Two devices changed one correction: the one you keep replaces both, and both stay on record. */
   const keepVersion = async (attempt: Attempt, head: CorrectionRecord) => {
-    const ok = await write(makeCorrection({
-      takeawayId: item.id, attemptId: attempt.attemptId, revId: generateId(), supersedes: attempt.heads.map(h => h.revId),
-      role: head.role, correction: head.correction, retestOn: head.retestOn, interview: head.interview,
-    }));
+    const ok = await write(keepHead(attempt, head, generateId()));
     ctx.onNote(ok ? 'Kept this version' : "Couldn't save the choice");
   };
 

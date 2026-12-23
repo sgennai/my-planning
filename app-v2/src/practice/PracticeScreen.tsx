@@ -1226,7 +1226,7 @@ function DrillView({ items, lang }: { items: any[] | null, lang: 'en'|'fr' }) {
 }
 
 // ─── PracticeScreen ───────────────────────────────────────────────
-export function PracticeScreen({ data, onPersist, onBack, onSignOut, initialTrack = 'interview' }) {
+export function PracticeScreen({ data, onPersist, onBack, onSignOut, initialTrack = 'interview', initialQuestionId = null as string | null, initialMode = null as string | null }) {
   // V3's Career opens a track directly (its entries' destinations); before, Interview first.
   const [activeTrack, setActiveTrack] = useState(initialTrack);
   const [lang, setLang] = useState<'en'|'fr'>('en');
@@ -1282,7 +1282,8 @@ export function PracticeScreen({ data, onPersist, onBack, onSignOut, initialTrac
     });
   }, [persistData, currentTrackDef]);
 
-  const [selCatId, setSelCatId] = useState(() => ((ip.categories || [])[0] || {}).id || null);
+  // V3.1: Career reopens the last question worked on (its category), or the Story Bank.
+  const [selCatId, setSelCatId] = useState(() => (initialQuestionId && (ip.questions.find(q => q.id === initialQuestionId) || {}).categoryId) || ((ip.categories || [])[0] || {}).id || null);
 
   const handleCreateIdea = (item) => {
     const newIdea = {
@@ -1300,8 +1301,8 @@ export function PracticeScreen({ data, onPersist, onBack, onSignOut, initialTrac
     }));
     alert("Post idea created in the Create Engine!");
   };
-  const [selQId, setSelQId] = useState(null);
-  const [mode, setMode] = useState('browse'); // 'browse'|'rehearse'|'stories'|'progress'|'mock'
+  const [selQId, setSelQId] = useState(initialQuestionId);
+  const [mode, setMode] = useState(initialMode || 'browse'); // 'browse'|'rehearse'|'stories'|'progress'|'mock'
   const [rehearseQueue, setRehearseQueue] = useState([]);
   const [showSearch, setShowSearch] = useState(false);
 

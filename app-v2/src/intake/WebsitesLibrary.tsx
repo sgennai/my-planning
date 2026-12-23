@@ -176,24 +176,25 @@ export function WebsitesLibrary({ content, onChange }: { content: unknown[] | un
       <section className="ws" aria-labelledby="ws-title">
         <div className="ws-top">
           <div className="ws-top-copy">
-            <div className="ws-eyebrow">{V3 ? 'Library / Websites' : 'Intake / Websites'}</div>
-            <h1 id="ws-title">Your essential web.</h1>
-            <p className="ws-subtitle">The sources you trust, beautifully organized and always within reach.</p>
+            <div className="ws-eyebrow">{V3 ? 'Library' : 'Intake / Websites'}</div>
+            <h1 id="ws-title">{V3 ? 'Websites' : 'Your essential web.'}</h1>
+            <p className="ws-subtitle">{V3 ? 'The sites you keep, pinned ones first.' : 'The sources you trust, beautifully organized and always within reach.'}</p>
           </div>
-          <div className="ws-tools">
+          {/* V3.1: with no site yet, one way to add the first (below), and no search with nothing to find. */}
+          {(!V3 || sites.length > 0) && <div className="ws-tools">
             <label className="ws-search">
               <IcSearch />
               <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Quick find a source…" aria-label="Search your websites" enterKeyHint="search" />
             </label>
             <button type="button" className="ws-btn is-primary" onClick={() => setOpen({ kind: 'edit', id: null })}><IcPlus /> Add website</button>
-          </div>
+          </div>}
         </div>
 
         {sites.length === 0 ? (
           <div className="ws-welcome">
             <h2>Your essential web starts here.</h2>
             <p>Save the websites you come back to: paste an address and ROUTINE finds its name, description and logo. Pin the ones you open most; they wait at the top, one tap away.</p>
-            <button type="button" className="ws-btn is-primary" onClick={() => setOpen({ kind: 'edit', id: null })}><IcPlus /> Add your first website</button>
+            <button type="button" className="ws-btn is-primary" onClick={() => setOpen({ kind: 'edit', id: null })}><IcPlus /> {V3 ? 'Add website' : 'Add your first website'}</button>
           </div>
         ) : (
           <>

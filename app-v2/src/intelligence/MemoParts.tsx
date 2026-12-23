@@ -34,8 +34,12 @@ export const Chevron = () => (
  * from elsewhere in the edition): any of them shows as saved, and removing
  * removes that one; saving writes `input`.
  */
-export function MemoSave({ input, also = [], name, quiet = false }: { input: SaveInput; also?: SaveInput[]; name: string; quiet?: boolean }) {
-  const { savedItem, toggleSave } = useEditionActions();
+export function MemoSave({ input, also = [], name, quiet = false, keptBelow = false }: {
+  input: SaveInput; also?: SaveInput[]; name: string; quiet?: boolean;
+  /** V3.1: the kept panel goes under the question (KeptHere), not beside this button. */
+  keptBelow?: boolean;
+}) {
+  const { savedItem, toggleSave, keptHere } = useEditionActions();
   const found = [input, ...also].find(i => savedItem(i));
   const saved = !!found;
   const props = {
@@ -45,9 +49,16 @@ export function MemoSave({ input, also = [], name, quiet = false }: { input: Sav
     title: saved ? 'Saved to Takeaways' : V3 ? 'Keep a takeaway' : 'Save to Takeaways',
     onClick: () => toggleSave(found ?? input),
   };
-  if (quiet) return <button className="memo-mark" {...props}><Bookmark /></button>;
+  const here = !keptBelow && keptHere ? [input, ...also].map(i => keptHere(i)).find(Boolean) : null;
+  if (quiet) return <><button className="memo-mark" {...props}><Bookmark /></button>{here}</>;
   // The V3 pilot names the same save as V3 does; what it writes is unchanged.
-  return <button className="memo-save" {...props}><Bookmark /><span>{saved ? 'Saved' : V3 ? 'Keep a takeaway' : 'Save'}</span></button>;
+  return <><button className="memo-save" {...props}><Bookmark /><span>{saved ? 'Saved' : V3 ? 'Keep a takeaway' : 'Save'}</span></button>{here}</>;
+}
+
+/** V3.1: the kept panel under a question just kept (its confirmation, ChatGPT drill, View takeaway). */
+export function KeptHere({ inputs }: { inputs: SaveInput[] }) {
+  const { keptHere } = useEditionActions();
+  return <>{keptHere ? inputs.map(i => keptHere(i)).find(Boolean) ?? null : null}</>;
 }
 
 /** A question to ask, in the memo's quotation type, with its label and Save. */
@@ -56,9 +67,10 @@ export function MemoQuestion({ label, markdown, input, also, name }: { label: st
     <div className="memo-question">
       <div className="memo-question-top">
         <span className="memo-question-label">{label}</span>
-        <MemoSave input={input} also={also} name={name} />
+        <MemoSave input={input} also={also} name={name} keptBelow />
       </div>
       <blockquote><Markdown>{markdown}</Markdown></blockquote>
+      <KeptHere inputs={[input, ...also]} />
     </div>
   );
 }

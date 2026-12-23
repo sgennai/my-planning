@@ -92,6 +92,11 @@
 .v3t-more svg { width: 18px; height: 18px; transition: transform .2s; }
 .v3t-more svg.is-open { transform: rotate(180deg); }
 
+/* The habit Routine leads with (V3.1): its moment above its name, on a quiet tint; listed once. */
+.v3t-habit.is-lead { margin: 6px -10px 2px; padding: 4px 10px; border-radius: 14px; background: var(--v3-selected); }
+.v3t-lead-when { font-size: calc(12 * var(--v3-px)) !important; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--v3-accent) !important; }
+.v3t-more.is-all { justify-content: space-between; width: 100%; color: var(--v3-accent) !important; font-weight: 650; }
+
 /* Agenda */
 .v3t-event { display: flex; align-items: stretch; gap: 13px; min-height: 60px; padding: 8px 0; }
 .v3t-event-time { flex: none; width: 52px; align-self: center; font-size: calc(14 * var(--v3-px)); font-variant-numeric: tabular-nums; color: var(--v3-secondary); }

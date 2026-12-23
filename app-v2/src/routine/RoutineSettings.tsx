@@ -417,8 +417,16 @@ function Editor({
             >{s.label}</button>
           ))}
         </div>
+        {(draft.surface === 'calendar' || draft.surface === 'both') && (
+          <div className="cs-timer">
+            <span className="cs-label" id="cs-home-label">Only at home</span>
+            <button type="button" className="cs-switch" role="switch" aria-checked={!!draft.homeOnly}
+              aria-labelledby="cs-home-label" onClick={() => set({ homeOnly: draft.homeOnly ? undefined : true })} />
+          </div>
+        )}
         <p className="cs-hint">
           Position on the dashboard is set by the arrows in the activity list.
+          {(draft.surface === 'calendar' || draft.surface === 'both') && ' Only at home: This week moves it out of a day you spend away.'}
         </p>
       </fieldset>
 
@@ -570,13 +578,16 @@ interface Props {
   activities: RoutineActivity[];
   onSave: (next: RoutineActivity[]) => void;
   onClose: () => void;
+  /** Opens straight on this activity's editor (V3.1: "Edit in Routine" from This week). */
+  initialId?: string | null;
 }
 
-export function RoutineSettings({ activities, onSave, onClose }: Props) {
-  const [draft, setDraft] = useState<RoutineActivity | null>(null);
+export function RoutineSettings({ activities, onSave, onClose, initialId = null }: Props) {
+  const initial = initialId ? activities.find(a => a.id === initialId) ?? null : null;
+  const [draft, setDraft] = useState<RoutineActivity | null>(initial);
   // The activity as it was when the editor opened, to tell whether leaving
   // would throw edits away.
-  const [opened, setOpened] = useState<RoutineActivity | null>(null);
+  const [opened, setOpened] = useState<RoutineActivity | null>(initial);
   const [isNew, setIsNew] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
 

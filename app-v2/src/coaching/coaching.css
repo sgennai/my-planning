@@ -68,6 +68,8 @@
 }
 .v3c-title {
   margin-top: 8px !important;
+  /* Its own ink, never a page's heading colour (V3.1: 1.09:1 in Takeaways, dark theme). */
+  color: var(--v3c-ink);
   font-size: calc(28 * var(--v3c-px));
   font-weight: 700;
   line-height: 1.15;

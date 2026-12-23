@@ -3,48 +3,26 @@
 // Bank, Create, Setup's modules, the meeting kit, Coaching, the Library. A module of yours that no entry
 // names shows at the foot, with its own way in.
 import { useMemo, useState } from 'react';
-import { CAREER, ACTION_LABEL, ELSEWHERE, unmapped, type CareerAction, type CareerEntry } from './career';
+import { CAREER, ACTION_LABEL, ELSEWHERE, unmapped, careerFacts, careerStep, type CareerAction, type CareerEntry, type CareerData, type CareerStep } from './career';
 import type { Route } from './routes';
 import { IconChevron, IconArrowRight } from './icons';
 import './career.css';
 
-type Data = {
-  practiceItems?: { track?: string; answer?: Record<string, unknown>; status?: string; _deleted?: boolean }[];
-  stories?: unknown[];
-  modules?: { id: string; name: string; status: string; family?: string }[];
-  create?: { ideas?: unknown[]; posts?: { status?: string }[] };
-  projects?: unknown[];
-};
+type Data = CareerData & { projects?: unknown[] };
 
 const TRACKS = ['interview', 'clevel', 'sales', 'execpresence', 'bfsi', 'leadership'];
-const answered = (a: Record<string, unknown> | undefined) => !!a && Object.values(a).some(v => typeof v === 'string' && v.trim());
 
-export function CareerScreen({ data, onRoute, onPractice }: { data: Data; onPersist: unknown; onRoute: (r: Route) => void; onPractice: (track: string) => void }) {
+export function CareerScreen({ data, onRoute, onPractice }: {
+  data: Data; onPersist: unknown; onRoute: (r: Route) => void; onPractice: (track: string, at?: { question?: string | null; mode?: string | null }) => void;
+}) {
   const [open, setOpen] = useState<string | null>(null);
   const modules = useMemo(() => data.modules || [], [data.modules]);
-  const items = (data.practiceItems || []).filter(i => !i._deleted);
   const orphans = useMemo(() => unmapped(modules.map(m => m.id), TRACKS), [modules]);
 
-  const facts = (e: CareerEntry): string[] => {
-    const out: string[] = [];
-    for (const t of e.tracks) {
-      const of = items.filter(i => i.track === t);
-      if (of.length) out.push(`${of.filter(i => answered(i.answer)).length} of ${of.length} ${t === 'interview' ? 'questions' : 'prompts'} worked on`);
-    }
-    if (e.actions.includes('story-bank')) { const n = (data.stories || []).length; out.push(`${n} ${n === 1 ? 'story' : 'stories'} in the Story Bank`); }
-    if (e.actions.includes('create')) {
-      const posts = data.create?.posts || [];
-      out.push(`${(data.create?.ideas || []).length} ideas · ${posts.filter(p => p.status === 'drafting').length} drafts`);
-    }
-    const mods = modules.filter(m => e.modules.includes(m.id));
-    if (mods.length) out.push(mods.map(m => `${m.name}: ${m.status === 'active' ? 'active' : m.status}`).join(' · '));
-    return out;
-  };
-
-  const act = (e: CareerEntry, a: CareerAction) => {
+  const go = (e: CareerEntry, a: CareerAction, step?: CareerStep) => {
     switch (a) {
-      case 'practice': return onPractice(e.tracks[0] ?? 'interview');
-      case 'story-bank': return onPractice('interview');
+      case 'practice': return onPractice(step?.track ?? e.tracks[0] ?? 'interview', { question: step?.question ?? null });
+      case 'story-bank': return onPractice('interview', { mode: 'stories' });
       case 'create': return onRoute('create');
       case 'setup': return onRoute('setup');
       case 'meeting-kit': return onRoute('takeaways');
@@ -57,11 +35,12 @@ export function CareerScreen({ data, onRoute, onPractice }: { data: Data; onPers
 
   return (
     <div className="v3p v3k">
-      <header className="v3p-head"><div><h1 className="v3p-title">Career</h1><p className="v3p-sub">Ten areas, each opening the work you have saved for it.</p></div></header>
+      <header className="v3p-head"><div><h1 className="v3p-title">Career</h1><p className="v3p-sub">Ten areas: each starts with one clear step, then takes up your latest work.</p></div></header>
       <ul className="v3k-list">
         {CAREER.map(e => {
           const isOpen = open === e.id;
-          const f = facts(e);
+          const f = careerFacts(e, data);
+          const { step, resumed } = careerStep(e, data);
           return (
             <li key={e.id} className={`v3k-entry${isOpen ? ' is-open' : ''}`}>
               <button type="button" className="v3k-head" aria-expanded={isOpen} aria-controls={`v3k-${e.id}`} onClick={() => setOpen(isOpen ? null : e.id)}>
@@ -69,12 +48,13 @@ export function CareerScreen({ data, onRoute, onPractice }: { data: Data; onPers
                 <IconChevron className="v3k-chev" />
               </button>
               <div className="v3k-body" id={`v3k-${e.id}`} hidden={!isOpen}>
-                {f.length ? <ul className="v3k-facts">{f.map(x => <li key={x}>{x}</li>)}</ul> : <p className="v3-empty">Nothing saved here yet.</p>}
+                {f.length ? <p className="v3k-facts-line">{f.join(' · ')}</p> : <p className="v3-empty">Nothing saved here yet.</p>}
                 <div className="v3k-actions">
-                  {e.actions.map((a, i) => (
-                    <button key={a} type="button" className={`v3-btn${i === 0 ? ' is-primary' : ''}`} onClick={() => act(e, a)}>
-                      {ACTION_LABEL[a]}{i === 0 && <IconArrowRight />}
-                    </button>
+                  <button type="button" className="v3-btn is-primary v3k-main" onClick={() => go(e, step.action, step)}>
+                    <span>{step.label}{step.detail && <small>{step.detail}</small>}</span><IconArrowRight />
+                  </button>
+                  {e.actions.filter((_, i) => i > 0 || resumed).filter(a => !(resumed && a === step.action && a !== 'practice')).map(a => (
+                    <button key={a} type="button" className="v3-link" onClick={() => go(e, a)}>{a === step.action ? (a === 'practice' ? 'Choose another' : ACTION_LABEL[a]) : ACTION_LABEL[a]}</button>
                   ))}
                 </div>
               </div>

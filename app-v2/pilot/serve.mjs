@@ -223,6 +223,8 @@ const server = createServer(async (req, res) => {
       const target = url.searchParams.get('url') || '';
       const feed = ['household-early', 'household', 'work', 'personal'].find(f => target.includes(f));
       proxySeen.ics.push(feed || 'unknown');
+      // A calendar that answers late (calendars.mjs: removed while its answer is on its way).
+      if (target.includes('slow')) await new Promise(r => setTimeout(r, 3000));
       return feed ? send(res, 200, icsOf(feed), { 'Content-Type': 'text/calendar; charset=utf-8' }) : fail(res, 404, 'not-found', 'No such calendar.');
     }
     if (path.startsWith('/__pilot/proxy/todoist/')) {

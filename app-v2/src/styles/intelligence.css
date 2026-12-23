@@ -1251,4 +1251,12 @@ p.intel-review-prompt { margin: var(--sp-4) 0 0; font-size: calc(18 * var(--tpx)
   .intel-kept-btn { flex: 1; white-space: nowrap; padding: 0 12px; }
   .intel-kept-x { position: absolute; top: 4px; right: 4px; }
 }
+/* V3.1: right under the question just kept, in the reading: nothing covers the next question. */
+.intel-kept.is-inline {
+  position: relative; inset: auto; z-index: auto; max-width: none; width: 100%;
+  margin: 14px 0 4px; box-shadow: none; font-family: var(--font-ui, Inter, system-ui, sans-serif);
+}
+@media (max-width: 760px) {
+  .intel-kept.is-inline { left: auto; right: auto; bottom: auto; }
+}
 @media (prefers-reduced-motion: reduce) { .intel-kept { animation: none; } }

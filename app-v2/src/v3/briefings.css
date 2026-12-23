@@ -1,0 +1,38 @@
+/* V3.1 Briefings: one list by date, each edition opened from its card (BriefingsList.tsx), in the app's theme. */
+.v3s .intel--v3list .intel-reader, .v3s .intel--v3list { background: var(--v3-canvas); }
+.v3b { box-sizing: border-box; max-width: 880px; margin: 0 auto; padding: 8px 0 48px; color: var(--v3-text); font-family: var(--font-ui, Inter, system-ui, sans-serif); }
+.v3b-head { margin-bottom: 8px; }
+.v3b-head .v3p-title { font-size: calc(30 * var(--v3-px)); }
+.v3b-head .v3p-sub { margin-top: 4px; }
+.v3b-group { margin: 16px 0 8px; font-size: calc(12.5 * var(--v3-px)); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--v3-subtle); }
+.v3b-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.v3b-card { padding: 14px 18px 6px; border: 1px solid var(--v3-line); border-radius: 18px; background: var(--v3-panel); }
+.v3b-card-head { display: flex; align-items: center; gap: 12px; }
+.v3b-card-head .v3c-mark { width: 34px; height: 34px; border-radius: 9px; flex: none; }
+.v3b-feed { flex: 1; min-width: 0; font-size: calc(15 * var(--v3-px)); font-weight: 700; color: var(--v3-accent); }
+.v3b-min { flex: none; font-size: calc(14 * var(--v3-px)); color: var(--v3-subtle); }
+.v3b-title { margin: 10px 0 2px; font-size: calc(17.5 * var(--v3-px)); font-weight: 700; line-height: 1.3; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.v3b-status { margin: 4px 0 0; font-size: calc(14 * var(--v3-px)); color: var(--v3-secondary); }
+.v3b-status.is-lead { margin-top: 12px; font-size: calc(15 * var(--v3-px)); font-weight: 600; color: var(--v3-text); }
+.v3b-status.is-done { color: var(--v3-success); font-weight: 600; }
+.v3b-status.is-warn { color: var(--v3-amber); font-weight: 600; }
+.v3b-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 10px; }
+.v3b-actions .v3-btn { min-height: 44px; padding: 0 16px; }
+.v3b-actions .v3-btn { white-space: normal; }
+.v3b-latest {
+  display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 10px; padding: 12px 0; border: 0; border-top: 1px solid var(--v3-line);
+  background: none; text-align: left; color: var(--v3-text) !important;
+}
+.v3b-latest > span { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.v3b-latest small { font-size: calc(13 * var(--v3-px)); color: var(--v3-subtle); }
+.v3b-latest b { font-size: calc(16 * var(--v3-px)); font-weight: 650; overflow-wrap: anywhere; }
+.v3b-chev { width: 18px; height: 18px; flex: none; color: var(--v3-subtle); }
+.v3b-history { font-size: calc(14 * var(--v3-px)) !important; }
+.v3b-card.is-read .v3b-title { color: var(--v3-secondary); }
+.v3b-done { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 14px; padding: 14px 16px; border-radius: 16px; background: var(--v3-selected); }
+.v3b-done p { margin: 0; font-size: calc(15 * var(--v3-px)); }
+.v3b-checked { margin: 22px 0 0; font-size: calc(13.5 * var(--v3-px)); color: var(--v3-subtle); }
+@media (max-width: 600px) {
+  .v3b-card { padding: 12px 14px 4px; }
+  .v3b-actions .v3-btn { flex: 1 1 120px; }
+}
