@@ -230,7 +230,7 @@ function CalendarPage({ which, address, status, lastFetched, error, shown, proxy
             <p className="v3g-note">Your address stays hidden. A new one replaces it on all your devices.</p>
           </>
         )}
-        {editing && (
+        {(editing || !address) && (
           <>
             <label className="v3g-field-label" htmlFor={`${id}-url`}>{address ? 'New address (iCal)' : 'Address (iCal)'}</label>
             <input id={`${id}-url`} ref={field} className="v3c-field v3g-input" type="url" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="off"

@@ -41,9 +41,18 @@ async function colours(locator) {
   if (info.image) {
     // Under a gradient or an image: the surface as drawn, the most frequent colour in the label's box.
     const shot = PNG.sync.read(await locator.page().screenshot({ clip: { x: Math.max(0, info.box.x), y: Math.max(0, info.box.y), width: Math.max(1, info.box.width), height: Math.max(1, info.box.height) } }));
+    // The glyphs and their smoothed edges set aside (pixels near the text's own colour), the surface is what
+    // remains most often under them.
+    const t0 = info.text;
     const counts = new Map();
-    for (let i = 0; i < shot.data.length; i += 4) { const k = `${shot.data[i]},${shot.data[i + 1]},${shot.data[i + 2]}`; counts.set(k, (counts.get(k) || 0) + 1); }
-    bg = [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0].split(',').map(Number);
+    for (let i = 0; i < shot.data.length; i += 4) {
+      const px = [shot.data[i], shot.data[i + 1], shot.data[i + 2]];
+      if (Math.hypot(px[0] - t0[0], px[1] - t0[1], px[2] - t0[2]) < 90) continue;
+      const k = px.join(',');
+      counts.set(k, (counts.get(k) || 0) + 1);
+    }
+    const top = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+    if (top) bg = top[0].split(',').map(Number);
   }
   const t = info.text;
   const text = bg.map((c, i) => c * (1 - t[3]) + t[i] * t[3]);
@@ -143,12 +152,23 @@ try {
         await page.locator('.v3s-main').evaluate(m => m.scrollTo(0, 260));
         const add = page.getByRole('button', { name: 'Add to the Inbox' });
         await add.focus();
+        // Where the page is when the panel opens (focusing the button may itself bring it into view).
+        const opened = await page.locator('.v3s-main').evaluate(m => m.scrollTop);
         await add.press('Enter');
         await page.getByRole('dialog', { name: 'Inbox' }).waitFor();
         await page.keyboard.press('Escape');
         await page.waitForTimeout(400);
         check(`${tag} · Esc closes the panel and the focus goes back to its button`, await page.getByRole('dialog', { name: 'Inbox' }).count() === 0 && await add.evaluate(b => b === document.activeElement));
-        check(`${tag} · the page stays where it was`, Math.abs(await page.locator('.v3s-main').evaluate(m => m.scrollTop) - 260) <= 2);
+        // The page's place, kept under a panel opened from beside it (Settings, from the sidebar).
+        await page.locator('.v3s-main').evaluate(m => m.scrollTo(0, 260));
+        const kept = await page.locator('.v3s-main').evaluate(m => m.scrollTop);
+        await page.locator('.v3s-account').click();
+        await page.getByRole('menuitem', { name: 'Settings' }).click();
+        await page.getByRole('dialog').waitFor();
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(400);
+        check(`${tag} · the page stays where it was under a panel`, kept > 0 && Math.abs(await page.locator('.v3s-main').evaluate(m => m.scrollTop) - kept) <= 2, { kept, opened });
+        check(`${tag} · and the focus goes back to the menu's button`, await page.locator('.v3s-account').evaluate(b => b === document.activeElement));
         await page.locator('.v3s-main').evaluate(m => m.scrollTo(0, 0));
         const lesson = await page.getByRole('button', { name: /Prepare lesson/ }).boundingBox();
         await add.click();

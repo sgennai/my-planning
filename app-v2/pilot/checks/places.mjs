@@ -138,7 +138,7 @@ async function functional(name, engine, opts) {
     for (const [family, landmark] of [
       ['Briefings', () => page.getByRole('button', { name: /Open edition/ }).first()],
       ['Articles', () => page.locator('.ik-inoreader')],
-      ['Websites', () => page.getByText('Library / Websites')],
+      ['Websites', () => page.locator('#ws-title', { hasText: 'Websites' })],
       ['Podcasts', () => page.getByRole('heading', { name: 'Podcasts', exact: true })],
       ['Webinars', () => page.getByRole('heading', { name: 'Webinars', exact: true })],
       ['Takeaways', () => page.getByText('Your executive notebook.')],
@@ -198,7 +198,8 @@ async function functional(name, engine, opts) {
     c('each Career entry opens a working screen', opened.every(o => o.ok), opened.filter(o => !o.ok));
     await section(page, 'Career');
     await page.locator('.v3k-entry', { hasText: 'Complex B2B sales' }).locator('.v3k-head').click();
-    await page.locator('.v3k-entry', { hasText: 'Complex B2B sales' }).getByRole('button', { name: /Practise/ }).click();
+    // V3.1: the entry's main step, precise (Choose a prompt), at the same track.
+    await page.locator('.v3k-entry', { hasText: 'Complex B2B sales' }).getByRole('button', { name: /^(Choose a prompt|Continue)/ }).click();
     c('Complex B2B sales opens Practice at its track', await page.getByText('Core Sales Execution').first().isVisible({ timeout: 5000 }).catch(() => false));
 
     // ── The lesson: its exact command, no timer ──
@@ -235,7 +236,9 @@ async function layout(screen) {
   const issues = [];
   const mark = (selector, id, which = 'first') => page.evaluate(([sel, id, which]) => {
     const all = [...document.querySelectorAll(sel)].filter(el => el.getClientRects().length && getComputedStyle(el).visibility === 'visible');
-    const el = which === 'last' ? all[all.length - 1] : all[0];
+    // 'lowest': the control drawn lowest on the page (in two columns, not always the last in the page's order).
+    const el = which === 'lowest' ? all.reduce((a, b) => (b.getBoundingClientRect().bottom > a.getBoundingClientRect().bottom ? b : a), all[0])
+      : which === 'last' ? all[all.length - 1] : all[0];
     if (el) el.setAttribute('data-qa', id);
     return !!el;
   }, [selector, id, which]);
@@ -248,7 +251,7 @@ async function layout(screen) {
       // A field left focused keeps itself in view on a phone (WebKit scrolls back to it): leave it first, as the
       // keyboard closing would, so the target is measured where a person brings it.
       await page.evaluate(() => document.activeElement?.blur?.());
-      if (t.which !== 'last') await page.evaluate(() => document.querySelector('[data-qa]')?.scrollIntoView({ block: 'center' }));
+      if (t.which !== 'last' && t.which !== 'lowest') await page.evaluate(() => document.querySelector('[data-qa]')?.scrollIntoView({ block: 'center' }));
       await page.waitForTimeout(150);
       try { await kit.verifier(page, { cibles: [{ id: t.id, selector: '[data-qa]', champ: !!t.champ }], obstacles: ['.v3s-bottom'], zone: '.v3s-main' }); }
       catch (e) { issues.push(`${where}: ${e.message.replace(/\n/g, '; ')}`); }
@@ -295,7 +298,7 @@ async function layout(screen) {
     await contrast('Today');
     await measure('Today, at the top', [['.v3t-head .v3-icon-btn', 'theme'], ['.v3t-add', 'add'], ['.v3t-hero .v3c-btn, .v3t-hero button', 'lesson'], ['.v3t-check', 'first habit'], ['.v3t-brief', 'first brief']]);
     await toBottom(); await page.waitForTimeout(400);
-    await measure('Today, scrolled to the end', [[lastControl, 'last control', 'last']]);
+    await measure('Today, scrolled to the end', [[lastControl, 'last control', 'lowest']]);
     for (const place of ['Podcasts', 'Coaching', 'Career']) {
       await section(page, place);
       await page.waitForTimeout(700);

@@ -283,11 +283,12 @@ function RoutineCard({ rows, progress, week, today, nowMin, onTap, onOpen }: {
       {shownPending.length > 0 && <ul className="v3-rows v3t-habits">{shownPending.map(r => row(r))}</ul>}
       {phone && (hidden > 0 || showAll) && (
         <button type="button" className="v3t-more is-all" aria-expanded={showAll} onClick={() => setShowAll(s => !s)}>
-          {showAll ? 'Show fewer' : `Show all habits (${hidden} more${pending.some(r => r.activity.required === false) ? ', optional included' : ''})`}
+          {showAll ? 'Show fewer' : `Show all habits · ${hidden} more`}
           <IconChevronDown className={showAll ? 'is-open' : undefined} />
         </button>
       )}
-      {done.length > 0 && (!phone || showAll) && (
+      {/* What is done stays one tap away, to untick it, whatever the list shows. */}
+      {done.length > 0 && (
         <>
           <button type="button" className="v3t-more" aria-expanded={showDone} onClick={() => setShowDone(s => !s)}>
             <IconChevronDown className={showDone ? 'is-open' : undefined} />{showDone ? 'Hide completed' : `Show completed (${done.length})`}

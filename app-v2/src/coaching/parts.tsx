@@ -99,8 +99,12 @@ export function Panel({ eyebrow, title, onClose, children, label, focusKey, back
       document.removeEventListener('focusin', keep);
       document.removeEventListener('pointerdown', notePress, true);
       if (before && before !== document.body && before.isConnected) before.focus({ preventScroll: true });
-      // Opened from a menu that has closed since (Settings, the weekly review): back to the menu's button.
-      else document.querySelector<HTMLElement>('.v3s-account, .v3t-head [aria-haspopup="menu"]')?.focus({ preventScroll: true });
+      // Opened from a menu that has closed since (Settings, the weekly review): back to the menu's button, unless
+      // what is shown now gave the focus somewhere itself (the drill's Resume draft).
+      else requestAnimationFrame(() => {
+        if (document.activeElement && document.activeElement !== document.body) return;
+        document.querySelector<HTMLElement>('.v3s-account, .v3t-head [aria-haspopup="menu"]')?.focus({ preventScroll: true });
+      });
       swallowSameSpot();
     };
   }, []);

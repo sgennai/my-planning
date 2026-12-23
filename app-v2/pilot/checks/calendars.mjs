@@ -182,8 +182,14 @@ try {
   const offText = await dlg.innerText();
   check('offline: Personal stays set up, and says it couldn\'t be refreshed rather than "connected"', /calendar\.example/.test(offText) && /Couldn't refresh/.test(offText), offText);
   check('offline: Today says so too', /Personal calendar couldn't be refreshed/.test(text), text);
-  await closeSettings(A.page);
+  // The network back: one tap reads it again, and it is connected.
   await A.context.setOffline(false);
+  await dlg.getByRole('button', { name: 'Try again' }).click();
+  await waitFor(async () => /Connected/.test(await dlg.innerText()) || null, { timeout: 15000, what: 'Personal read again' }).catch(() => null);
+  check('network back: Try again reads it, connected again', /Connected/.test(await dlg.innerText()));
+  await closeSettings(A.page);
+  text = await agenda(A.page);
+  check('and Today shows its event again', /Dentist/.test(text), text);
 
   // ── Where the data goes; Advanced keeps every setting ───────────────────
   dlg = await settings(A.page, 'Sync and backup');

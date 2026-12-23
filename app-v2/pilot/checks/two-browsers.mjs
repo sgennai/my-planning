@@ -40,7 +40,7 @@ async function drill(d, text, from = 'New drill') {
 }
 try {
   // A keeps the question and logs a first correction; B, a fresh browser, joins.
-  await openApp(A.page, server.base);
+  await openApp(A.page, server.base, TUESDAY);
   await A.page.waitForTimeout(2500);
   await toIntelligence(A.page);
   await A.page.getByRole('button', { name: /Open edition/ }).first().click();
@@ -50,7 +50,7 @@ try {
   await drill(A, 'First correction, from A.', 'ChatGPT drill');
   await sync(A);
   await waitFor(async () => (await serverCc()).length === 1, { what: 'A\'s correction on the double' });
-  await openApp(B.page, server.base);
+  await openApp(B.page, server.base, TUESDAY);
   await B.page.waitForTimeout(2500);
   await toCard(B);
   check('B, another browser, sees A\'s takeaway and correction', (await B.card.innerText()).includes('First correction, from A.'));
