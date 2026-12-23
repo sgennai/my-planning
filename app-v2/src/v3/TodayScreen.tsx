@@ -127,6 +127,28 @@ export function TodayScreen({ data, onPersist, onRoute, onOpenBriefing, onInbox,
 
   const habit = rows.find(r => r.activity.id === BRIEFINGS_HABIT);
   const line = syncLine(sync);
+  const phone = usePhone();
+
+  const hero = (
+    <section className="v3t-hero" aria-labelledby="v3t-focus" style={{ '--v3t-photo': 'url(/routine/summit.webp)' } as CSSProperties}>
+      <p className="v3t-eyebrow"><IconCoaching />Today's focus</p>
+      <h2 id="v3t-focus" className="v3t-hero-title">Executive English</h2>
+      <p className="v3t-hero-sub">Your adaptive lesson, in ChatGPT</p>
+      <button type="button" className="v3-btn is-light" onClick={() => setLesson(true)}>Prepare lesson<IconArrowRight /></button>
+    </section>
+  );
+  const briefs = (
+    <Suspense key="briefs" fallback={<section className="v3-card v3t-briefs"><h2 className="v3-card-title">Daily briefings</h2><p className="v3-empty">Loading…</p></section>}>
+      <BriefingsCard
+        progressLog={log}
+        habitDue={!!habit && !habit.done && !habit.skipped}
+        onTickHabit={() => habit && toggle(habit.activity)}
+        onOpen={onOpenBriefing}
+      />
+    </Suspense>
+  );
+  const agenda = <AgendaCard key="agenda" data={data} now={now} onWeek={() => onRoute('week')} onSettings={actions.onSettings} onCalendarSettings={onCalendarSettings} />;
+  const routine = <RoutineCard key="routine" rows={rows} progress={progress} week={week.days} today={today} nowMin={parisMinutes(now)} onTap={tap} onOpen={() => onRoute('routine')} />;
 
   return (
     <div className="v3p v3t">
@@ -148,28 +170,17 @@ export function TodayScreen({ data, onPersist, onRoute, onOpenBriefing, onInbox,
         </div>
       </header>
 
-      <div className="v3t-grid">
-        <div className="v3t-col">
-          <section className="v3t-hero" aria-labelledby="v3t-focus" style={{ '--v3t-photo': 'url(/routine/summit.webp)' } as CSSProperties}>
-            <p className="v3t-eyebrow"><IconCoaching />Today's focus</p>
-            <h2 id="v3t-focus" className="v3t-hero-title">Executive English</h2>
-            <p className="v3t-hero-sub">Your adaptive lesson, in ChatGPT</p>
-            <button type="button" className="v3-btn is-light" onClick={() => setLesson(true)}>Prepare lesson<IconArrowRight /></button>
-          </section>
-          <Suspense fallback={<section className="v3-card v3t-briefs"><h2 className="v3-card-title">Daily briefings</h2><p className="v3-empty">Loading…</p></section>}>
-            <BriefingsCard
-              progressLog={log}
-              habitDue={!!habit && !habit.done && !habit.skipped}
-              onTickHabit={() => habit && toggle(habit.activity)}
-              onOpen={onOpenBriefing}
-            />
-          </Suspense>
-          {/* On a Mac and an iPad the agenda sits under the briefings, in the shorter column (V3.1). */}
-          <AgendaCard data={data} now={now} onWeek={() => onRoute('week')} onSettings={actions.onSettings} onCalendarSettings={onCalendarSettings} />
-        </div>
-        <div className="v3t-col">
-          <RoutineCard rows={rows} progress={progress} week={week.days} today={today} nowMin={parisMinutes(now)} onTap={tap} onOpen={() => onRoute('routine')} />
-        </div>
+      {/* One reading order, the one you see: on a phone hero, Routine, briefings, agenda; wider, the focus,
+          briefings and agenda in the first column and Routine beside them (V3.1). */}
+      <div className={`v3t-grid${phone ? ' is-phone' : ''}`}>
+        {phone ? (
+          <>{hero}{routine}{briefs}{agenda}</>
+        ) : (
+          <>
+            <div className="v3t-col">{hero}{briefs}{agenda}</div>
+            <div className="v3t-col">{routine}</div>
+          </>
+        )}
       </div>
 
       {setNote && (

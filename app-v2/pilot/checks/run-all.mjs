@@ -7,12 +7,13 @@ import { join } from 'node:path';
 import { here, out, pilot } from './lib.mjs';
 
 if (!process.argv.includes('--no-build')) {
-  for (const v of ['v3', 'off', 'false']) {
+  for (const v of ['v3', 'off', 'false', 'candidate', 'candidate-off']) {
     const b = spawnSync(process.execPath, [join(pilot, 'build.mjs'), v], { stdio: 'ignore' });
     if (b.status !== 0) { console.error(`build ${v} failed`); process.exit(1); }
   }
 }
-const CHECKS = ['flag-off', 'days', 'journey', 'shortcut', 'places', 'resilience', 'two-browsers', 'devices', 'agenda'];
+// V3.1: agenda (with KIT_V31), calendars, coaching, habit-editor and legibility (KIT_V31) run on the candidate.
+const CHECKS = ['flag-off', 'days', 'journey', 'shortcut', 'places', 'resilience', 'two-browsers', 'devices', 'agenda', 'calendars', 'coaching', 'habit-editor', 'legibility'];
 const summary = [];
 for (const name of CHECKS) {
   // A check that crashes before writing its result counts as failed (never an older result read instead).

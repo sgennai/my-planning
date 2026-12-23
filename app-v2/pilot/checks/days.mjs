@@ -10,7 +10,7 @@ const browser = await chromium.launch();
 // Every server started here is stopped at the end, whatever happened (a server left running kept the check
 // from ending, and run-all with it).
 const started = [];
-const start = async options => { const s = await start(options); started.push(s); return s; };
+const start = async options => { const s = await startServer(options); started.push(s); return s; };
 const seen = {};
 
 // V3.1: Briefings is one list by date (src/v3/BriefingsList.tsx); each feed's runs and Drive checks are in its

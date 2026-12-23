@@ -265,3 +265,16 @@
 }
 .v3s .plan-upnext .plan-filter-scope { margin: 10px 0 0; }
 @media (max-width: 760px) { .v3s .plan-screen .plan-v3-title { font-size: calc(26 * var(--v3-px)); } }
+
+/* This week's words at 4.5:1 or more in both themes (V3.1, places.mjs measured 1.9 to 3.7 here): the Plan
+   screen's quiet greys take V3's, the off chips and the other month's days stay quiet but readable, today's
+   date sits on the action colour (a colour of your own choosing in Settings still wins), the month's arrows
+   reach 44 px. */
+.v3s .plan-screen { --muted: var(--v3-subtle); --muted-soft: var(--v3-subtle); --muted-3: var(--v3-subtle); --muted-4: var(--v3-subtle); }
+.v3s .plan-screen .plan-seg button:not(.on) { color: var(--v3-secondary); }
+.v3s .plan-screen .cal-chip.off { color: var(--v3-subtle); }
+.v3s .plan-screen .weekend-toggle-zone { color: var(--v3-secondary); }
+.v3s .plan-screen .cal-commute-label { color: var(--v3-secondary); }
+.v3s .plan-screen .mini-month-day.out { color: var(--v3-subtle); }
+.v3s .plan-screen .mini-month-day.today { background: var(--mini-month-today-color, var(--v3-action)); color: #fff; }
+.v3s .plan-screen .mini-month-nav-btn { width: 44px; height: 44px; color: var(--v3-secondary); }

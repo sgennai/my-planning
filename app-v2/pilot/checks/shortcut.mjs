@@ -49,6 +49,8 @@ try {
     const q = [...document.querySelectorAll('.memo-question')].find(x => /question for a cfo/i.test(x.textContent || ''));
     return q ? Math.round(q.getBoundingClientRect().top) : null;
   });
+  // Measured once the reader has settled with the kept panel in sight: where you are when you press the drill.
+  await page.waitForTimeout(400);
   const placeBefore = await placeOf();
   const kit0 = kitOf(await readDb(page));
 
@@ -109,7 +111,8 @@ try {
   const placeAfter = await placeOf();
   check('the drill closes back to the reader, where you were',
     await page.getByRole('heading', { name: EDITION }).isVisible() && placeBefore !== null && placeAfter !== null && Math.abs(placeAfter - placeBefore) < 80,
-    { placeBefore, placeAfter, scrollBefore });
+    { placeBefore, placeAfter, scrollBefore, scrollAfter: await page.evaluate(() => document.querySelector('.intel-reader')?.scrollTop ?? window.scrollY) });
+  await page.screenshot({ path: join(out, 'shortcut-after-drill.png') }).catch(() => {});
   check('the second click of the double click did nothing behind the panel', await page.getByText('Your executive notebook.').count() === 0);
   const fullCount = count(full);
   check(`the shortcut saves at least Takeaways and Use in conversation (${fullCount.taps} taps against 13)`, fullCount.taps <= 11 && fullCount.choices === 3 && fullCount.typing === 1, fullCount);

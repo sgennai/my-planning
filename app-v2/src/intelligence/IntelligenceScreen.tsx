@@ -626,6 +626,13 @@ export function IntelligenceScreen({ data, onPersist, onOpenArticle, request = n
   // eslint-disable-next-line react-hooks/exhaustive-deps
   ), [keptItem, edition, saved]);
   const keptInline = !!keptItem && (keptItem.kind === 'labelled' || keptItem.kind === 'term');
+  // The confirmation and its two steps in sight as soon as they appear (the reader moves as little as it can).
+  const keptId = keptInline ? keptItem!.id : null;
+  useEffect(() => {
+    if (!keptId) return;
+    const frame = requestAnimationFrame(() => document.querySelector('.intel-kept.is-inline')?.scrollIntoView({ block: 'nearest' }));
+    return () => cancelAnimationFrame(frame);
+  }, [keptId]);
   const keptBar = keptItem && !keptInline ? keptPanel(false) : null;
   const drillItem = DirectDrill && drillFor ? saved.find(x => x.id === drillFor) : null;
   const drillView = drillItem && DirectDrill && (

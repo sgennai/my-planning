@@ -46,7 +46,8 @@ export function InboxPanel({ inbox, onPersist, onClose }: { inbox: Item[]; onPer
         <div className="v3i-compose">
           <input id={`${id}-new`} ref={field} className="v3c-field v3g-input" value={draft} placeholder="What's on your mind?" autoComplete="off"
             onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') add(); }} />
-          <button type="button" className="v3c-btn is-primary" onClick={add} disabled={!draft.trim()}>Add</button>
+          {/* Always there: with nothing typed it brings you back to the field. */}
+          <button type="button" className="v3c-btn is-primary" onClick={() => (draft.trim() ? add() : field.current?.focus())}>Add</button>
         </div>
         {undo && (
           <p className="v3g-note v3i-undo" role="status">“{undo.text}” done. <button type="button" className="v3g-link" onClick={() => { restore(undo); setUndo(null); }}>Undo</button></p>

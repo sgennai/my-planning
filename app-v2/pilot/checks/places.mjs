@@ -59,10 +59,12 @@ async function functional(name, engine, opts) {
     c('Work is hidden by default', await agenda.getByText('Quarterly business review').count() === 0);
     c('Personal, not set up, is offered', await agenda.getByRole('button', { name: 'Set up your personal calendar' }).isVisible());
     const calBefore = JSON.stringify((await readDb(page)).singletons?.find(r => r.id === 'calendars')?.value);
+    // V3.1: Today's link opens Settings on Personal.
     await agenda.getByRole('button', { name: 'Set up your personal calendar' }).click();
-    const panel = page.getByRole('dialog', { name: 'Personal calendar' });
-    await panel.getByLabel('Calendar address (iCal)').fill('https://calendar.example/personal.ics');
-    await panel.getByRole('button', { name: 'Save calendar' }).click();
+    const panel = page.getByRole('dialog', { name: 'Personal' });
+    await panel.getByLabel('Address (iCal)').fill('https://calendar.example/personal.ics');
+    await panel.getByRole('button', { name: 'Save address' }).click();
+    await panel.getByRole('button', { name: 'Done' }).click();
     await agenda.getByText('Dentist').waitFor({ timeout: 10000 });
     const personal = (await readDb(page)).content?.find(r => r.id === 'cal:personal');
     c('the personal calendar is kept in its own record and shown', personal?.type === 'calendar-source' && personal?.url === 'https://calendar.example/personal.ics', personal);
@@ -104,18 +106,19 @@ async function functional(name, engine, opts) {
       await page.getByRole('menuitem', { name: 'Settings' }).click();
       const settings = page.getByRole('dialog', { name: 'Settings' });
       await settings.waitFor();
-      c('Settings opens over This week, with the focus inside', await page.evaluate(() => !!document.activeElement?.closest('.settings-modal')));
+      c('Settings opens over This week, with the focus inside', await page.evaluate(() => !!document.activeElement?.closest('.v3c-panel')));
       // Habits are Routine's: Settings keeps the categories only, no second list of routine items to add to.
-      await settings.getByRole('button', { name: 'Categories', exact: true }).click();
+      const dlg = page.getByRole('dialog');
+      await dlg.getByRole('button', { name: /^Categories/ }).click();
       c('Settings offers no old routine items: categories only, Routine named as the place for habits',
-        await settings.getByText('Routine Items').count() === 0 && await settings.getByRole('button', { name: '+ Add item' }).count() === 0
-        && await settings.getByText('Habits are added and changed in Routine.').isVisible()
-        && await settings.getByRole('button', { name: 'Routines', exact: true }).count() === 0);
-      await settings.getByRole('button', { name: /^Calendars/ }).click();
+        await dlg.getByText('Routine Items').count() === 0 && await dlg.getByRole('button', { name: '+ Add item' }).count() === 0
+        && /Habits are added and changed in Routine/.test(await dlg.innerText())
+        && await dlg.getByRole('button', { name: 'Routines', exact: true }).count() === 0);
+      await page.locator('.v3c-panel-back').click();
       await page.keyboard.press('Tab');
       await page.keyboard.press('Shift+Tab');
       await page.keyboard.press('Shift+Tab');
-      c('Tab and Shift+Tab stay inside Settings', await page.evaluate(() => !!document.activeElement?.closest('.settings-modal')));
+      c('Tab and Shift+Tab stay inside Settings', await page.evaluate(() => !!document.activeElement?.closest('.v3c-panel')));
       await page.keyboard.press('Escape');
       await settings.waitFor({ state: 'detached' });
       const focusBack = await page.waitForFunction(() => !!document.activeElement?.closest('.v3s-side'), null, { timeout: 2000 }).then(() => true, () => false);

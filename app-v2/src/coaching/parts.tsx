@@ -62,7 +62,8 @@ function swallowSameSpot(ms = 450) {
     e.preventDefault();
     e.stopPropagation();
   };
-  const kinds = ['click', 'dblclick', 'pointerup', 'mouseup'] as const;
+  // The second press too: it would move the focus to what lies under the spot, away from where it went back.
+  const kinds = ['click', 'dblclick', 'pointerup', 'mouseup', 'pointerdown', 'mousedown'] as const;
   kinds.forEach(k => document.addEventListener(k, stop, true));
   window.setTimeout(() => kinds.forEach(k => document.removeEventListener(k, stop, true)), ms);
 }
@@ -97,7 +98,9 @@ export function Panel({ eyebrow, title, onClose, children, label, focusKey, back
     return () => {
       document.removeEventListener('focusin', keep);
       document.removeEventListener('pointerdown', notePress, true);
-      if (before?.isConnected) before.focus({ preventScroll: true });
+      if (before && before !== document.body && before.isConnected) before.focus({ preventScroll: true });
+      // Opened from a menu that has closed since (Settings, the weekly review): back to the menu's button.
+      else document.querySelector<HTMLElement>('.v3s-account, .v3t-head [aria-haspopup="menu"]')?.focus({ preventScroll: true });
       swallowSameSpot();
     };
   }, []);
