@@ -597,7 +597,9 @@ export function SettingsModal({ calendars, icsCache, icsRefreshing, onUpdate, on
   todoist, onUpdateTodoist,
   nowLineColor, onSetNowLineColor,
   miniMonthTodayColor, onSetMiniMonthTodayColor,
-  nowEventColor, onSetNowEventColor
+  nowEventColor, onSetNowEventColor,
+  // V3: the Routines tab keeps its categories only; habits are Routine's.
+  categoriesOnly = false
 }) {
   const [activeTab, setActiveTab] = useState('calendars');
   const [lunchStart, setLunchStart] = useState((lunchSlot && lunchSlot.start) || '12:30');
@@ -732,7 +734,7 @@ export function SettingsModal({ calendars, icsCache, icsRefreshing, onUpdate, on
 
         <div className="sm-tabs">
           <button className={`sm-tab ${activeTab === 'calendars' ? 'active' : ''}`} onClick={() => setActiveTab('calendars')}>Calendars & Settings</button>
-          <button className={`sm-tab ${activeTab === 'routines' ? 'active' : ''}`} onClick={() => setActiveTab('routines')}>Routines</button>
+          <button className={`sm-tab ${activeTab === 'routines' ? 'active' : ''}`} onClick={() => setActiveTab('routines')}>{categoriesOnly ? 'Categories' : 'Routines'}</button>
         </div>
 
         {activeTab === 'routines' ? (
@@ -759,6 +761,7 @@ export function SettingsModal({ calendars, icsCache, icsRefreshing, onUpdate, on
               onUpdateUserCategory={onUpdateUserCategory}
               onDeleteUserCategory={onDeleteUserCategory}
               usedCategories={usedCategories}
+              categoriesOnly={categoriesOnly}
             />
           </div>
         ) : (

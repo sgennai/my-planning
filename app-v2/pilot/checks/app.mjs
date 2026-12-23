@@ -99,6 +99,8 @@ export const paris = iso => new Date(iso).toLocaleString('en-GB', { timeZone: 'E
 /** The dark theme, as a person turns it on: Today's theme button in V3, the More menu before. */
 export async function setDark(page) {
   if (await isV3(page)) {
+    // Already dark (the theme follows the system's until chosen): nothing to do.
+    if (await page.getByRole('button', { name: /Switch to light theme/ }).count()) return;
     await page.getByRole('button', { name: /Switch to dark theme/ }).click();
     return;
   }

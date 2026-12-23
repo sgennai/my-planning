@@ -54,6 +54,11 @@ interface Props {
   actions: MenuActions;
 }
 
+/** A habit's tile takes its category's tone, as on the design board; the others keep the accent. */
+const TONE: Partial<Record<string, string>> = {
+  nourishment: 'var(--v3-amber)', body: 'var(--v3-sky)', recovery: 'var(--v3-success)', mind: 'var(--v3-accent)',
+};
+
 export function TodayScreen({ data, onPersist, onRoute, onOpenBriefing, onInbox, wide, dark, sync, actions }: Props) {
   const minute = useClock(60_000);
   const now = useMemo(() => new Date(minute), [minute]);
@@ -195,7 +200,7 @@ function RoutineCard({ rows, progress, week, today, onTap, onOpen }: {
     const state = r.done ? 'Done' : r.skipped ? 'Set aside' : 'Not done';
     return (
       <li key={r.activity.id} className={`v3t-habit${r.done ? ' is-done' : ''}`}>
-        <span className="v3t-habit-ico" aria-hidden><ActivityIcon name={r.activity.icon} fallback={iconFor(r.activity)} /></span>
+        <span className="v3t-habit-ico" style={{ '--t': TONE[r.activity.category] } as CSSProperties} aria-hidden><ActivityIcon name={r.activity.icon} fallback={iconFor(r.activity)} /></span>
         <span className="v3t-habit-text">
           <span>{r.activity.title}</span>
           {optional && <small>Optional</small>}

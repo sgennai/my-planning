@@ -70,7 +70,11 @@
 .v3t-week li.is-today .v3t-week-bar { box-shadow: inset 0 0 0 2px var(--v3-accent); }
 .v3t-habits { margin-top: 4px; }
 .v3t-habit { display: flex; align-items: center; gap: 13px; min-height: 58px; }
-.v3t-habit-ico { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 10px; background: var(--v3-selected); color: var(--v3-accent); }
+/* Each habit tinted by its category, as on the design board (--t set per row). */
+.v3t-habit-ico {
+  width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 10px;
+  color: var(--t, var(--v3-accent)); background: color-mix(in srgb, var(--t, var(--v3-accent)) 12%, transparent);
+}
 .v3t-habit-ico svg { width: 19px; height: 19px; }
 .v3t-habit-text { flex: 1; min-width: 0; display: grid; gap: 1px; font-size: calc(16 * var(--v3-px)); }
 .v3t-habit-text small { font-size: calc(12 * var(--v3-px)); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--v3-subtle); }
@@ -99,7 +103,7 @@
 
 /* A set's note, with its Undo, above the bottom bar */
 .v3t-toast {
-  position: fixed; left: 50%; bottom: calc(86px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 350;
+  position: fixed; left: 50%; bottom: calc(var(--v3-bottom-h, 0px) + 12px); transform: translateX(-50%); z-index: 350;
   display: flex; align-items: center; gap: 14px; max-width: calc(100vw - 32px); box-sizing: border-box;
   padding: 8px 8px 8px 16px; border-radius: 14px; background: #16171e; color: #fff; font-size: 15px;
   box-shadow: 0 12px 30px rgba(0, 0, 0, .25);
@@ -107,11 +111,30 @@
 .v3s.is-wide .v3t-toast { bottom: 28px; left: calc(50% + var(--v3-rail-w) / 2); }
 .v3t-toast button { min-height: 44px; padding: 0 14px; border: 0; border-radius: 10px; background: rgba(255, 255, 255, .14); color: #fff !important; font-weight: 650; }
 
+/* As the design board: two columns down to 761 px; then one, Routine right after the focus. */
 @media (max-width: 1000px) {
-  .v3t-grid { grid-template-columns: minmax(0, 1fr); }
+  .v3t-grid { grid-template-columns: minmax(0, 1.35fr) minmax(293px, 1fr); }
 }
 @media (max-width: 760px) {
-  .v3t-hero { min-height: 208px; }
-  .v3t-hero-title { font-size: calc(29 * var(--v3-px)); }
-  .v3t-brief .v3c-mark { width: 52px; height: 44px; }
+  .v3t-grid { grid-template-columns: minmax(0, 1fr); }
+  .v3t-col { display: contents; }
+  .v3t-hero { order: 1; }
+  .v3t-routine { order: 2; }
+  .v3t-briefs { order: 3; }
+  .v3t-agenda { order: 4; }
+  .v3t-head { gap: 8px; margin-bottom: 20px; }
+  .v3t .v3p-title { font-size: clamp(21px, 5.6vw, 27px); }
+  .v3t .v3p-sub { margin-top: 4px; font-size: calc(13.3 * var(--v3-px)); }
+  .v3t .v3p-tools { gap: 7px; }
+  .v3t-hero { min-height: 206px; }
+  .v3t-hero-title { margin-top: 10px; font-size: calc(27 * var(--v3-px)); }
+  .v3t-hero-sub { font-size: calc(14 * var(--v3-px)); }
+  .v3t-brief { gap: 10px; padding-block: 14px; }
+  .v3t-brief .v3c-mark { width: 46px; height: 46px; }
+  .v3t-brief-text b { font-size: calc(15 * var(--v3-px)); }
+  .v3t-brief-title { font-size: calc(14 * var(--v3-px)); }
+  .v3t-brief-text small { font-size: calc(12.6 * var(--v3-px)); }
+  .v3t-brief-min { font-size: calc(11.8 * var(--v3-px)); }
+  .v3t-habit { min-height: 54px; }
+  .v3t-ring { width: 54px; height: 54px; }
 }

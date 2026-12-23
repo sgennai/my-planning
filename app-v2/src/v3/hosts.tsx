@@ -151,6 +151,7 @@ export function SettingsHost({ data, onPersist, onClose }) {
       onSetMiniMonthTodayColor={v => persist(d => prefsField(d, 'miniMonthTodayColor', v))}
       nowEventColor={prefs.nowEventColor || ''}
       onSetNowEventColor={v => persist(d => prefsField(d, 'nowEventColor', v))}
+      categoriesOnly
     />
   );
 }

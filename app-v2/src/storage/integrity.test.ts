@@ -181,3 +181,96 @@ describe('REL-02: the pull brings a change, then the push fails', () => {
     expect(result.pulledIds.map(p => p.id)).toContain('calendars');
   });
 });
+
+// The weekly reconciliation (V3 03 GO, check 3): it pulls everything and sends what the server lacks or holds
+// older. It must never bring back what was removed, nor put an older copy over a newer one, and it must add no
+// effect of its own beyond what an ordinary sync does with the same records.
+describe('the reconciliation, against removals and newer copies', () => {
+  const item = (id: string, note: string) => ({ id, type: 'library-item', kind: 'podcast', title: 'Pricing agents', url: 'https://podcast.example/ep/12', resumeAt: '', note, progress: 'not-started', createdAt: '2026-12-22T09:00:00.000Z', editedAt: '2026-12-22T09:00:00.000Z' });
+  const reconcileNext = () => localStorage.removeItem('my-planning-sync-reconciled');
+  const sentLive = (id: string) => pushes.flat().some(r => r.id === id && !r.deleted);
+  const local = async (id: string) => ((await loadData()) as { content: Array<{ id: string; note?: string }> }).content.find(r => r.id === id);
+
+  /** This device holds the item, synced; then the clock moves on. */
+  async function holding(id: string, note = 'kept here') {
+    const data = await syncedDevice(Date.parse('2026-12-22T09:00:00.000Z'));
+    await saveData({ ...data, content: [...((data as { content?: unknown[] }).content || []), item(id, note)] });
+    await syncData(SYNC_URL, SECRET);
+    expect(onServer('content', id)?.deleted).toBe(false);
+    clock = Date.parse('2026-12-22T12:00:00.000Z');
+    vi.setSystemTime(clock);
+    await syncData(SYNC_URL, SECRET); // the cursor moves past 09:00
+    pushes.length = 0;
+  }
+
+  it('does not bring back a record removed on another device, even one this device never heard of', async () => {
+    await holding('li:removed');
+    // Removed elsewhere at 09:30, and listed from before server_at: an ordinary pull never brings it here.
+    server.set('content:li:removed', { storeName: 'content', id: 'li:removed', deleted: true, payload: { id: 'li:removed' }, updatedAt: '2026-12-22T09:30:00.000Z', serverAt: null });
+    await syncData(SYNC_URL, SECRET);
+    expect((await local('li:removed'))).toBeDefined(); // the gap REL-12b describes
+    reconcileNext();
+    await syncData(SYNC_URL, SECRET);
+    expect(onServer('content', 'li:removed')?.deleted).toBe(true);
+    expect(onServer('content', 'li:removed')?.updatedAt).toBe('2026-12-22T09:30:00.000Z');
+    expect(sentLive('li:removed')).toBe(false);
+    expect(await local('li:removed')).toBeUndefined();
+  });
+
+  it('does not bring back a record removed on another device in the same sync', async () => {
+    await holding('li:gone');
+    server.set('content:li:gone', { storeName: 'content', id: 'li:gone', deleted: true, payload: { id: 'li:gone' }, updatedAt: at(clock + 1000), serverAt: at(clock + 1000) });
+    clock += 60_000;
+    vi.setSystemTime(clock);
+    reconcileNext();
+    await syncData(SYNC_URL, SECRET);
+    expect(onServer('content', 'li:gone')?.deleted).toBe(true);
+    expect(sentLive('li:gone')).toBe(false);
+    expect(await local('li:gone')).toBeUndefined();
+  });
+
+  it('does not put this device\'s older copy over the server\'s newer one', async () => {
+    await holding('li:edited', 'older, here');
+    const newer = { storeName: 'content', id: 'li:edited', deleted: false, payload: item('li:edited', 'newer, elsewhere'), updatedAt: '2026-12-22T10:00:00.000Z', serverAt: null };
+    server.set('content:li:edited', newer);
+    reconcileNext();
+    await syncData(SYNC_URL, SECRET);
+    expect(onServer('content', 'li:edited')?.payload.note).toBe('newer, elsewhere');
+    expect(onServer('content', 'li:edited')?.updatedAt).toBe('2026-12-22T10:00:00.000Z');
+    expect(pushes.flat().some(r => r.id === 'li:edited')).toBe(false);
+    expect((await local('li:edited'))?.note).toBe('newer, elsewhere');
+  });
+
+  it('sends a removal made here that never reached the server, and keeps it removed', async () => {
+    await holding('li:dropped');
+    const data = (await loadData()) as { content: Array<{ id: string }> };
+    // Removed here at 12:00, the removal never sent (REL-12c); the server still holds the 09:00 copy.
+    await saveData({ ...data, content: data.content.filter(r => r.id !== 'li:dropped') });
+    localStorage.setItem('my-planning-sync-time', at(clock + 5_000)); // as if a later sync had not sent it
+    clock += 10_000;
+    vi.setSystemTime(clock);
+    reconcileNext();
+    await syncData(SYNC_URL, SECRET);
+    expect(onServer('content', 'li:dropped')?.deleted).toBe(true);
+    expect(await local('li:dropped')).toBeUndefined();
+  });
+
+  it('does the same as an ordinary sync when the same records are at stake', async () => {
+    // One device reconciles, one syncs as usual: from the same start, the server ends the same.
+    const run = async (reconcile: boolean) => {
+      server.clear(); pushes.length = 0; localStorage.clear(); _resetForTest();
+      const db = await initDB();
+      const tx = db.transaction(Object.values(STORES), 'readwrite');
+      for (const s of Object.values(STORES)) await tx.objectStore(s).clear();
+      await tx.done;
+      clock = Date.parse('2026-12-22T08:00:00.000Z');
+      await holding('li:a', 'here');
+      server.set('content:li:a', { storeName: 'content', id: 'li:a', deleted: true, payload: { id: 'li:a' }, updatedAt: at(clock + 1000), serverAt: at(clock + 1000) });
+      clock += 60_000; vi.setSystemTime(clock);
+      if (reconcile) reconcileNext();
+      await syncData(SYNC_URL, SECRET);
+      return JSON.stringify([...server.values()].filter(r => r.id.startsWith('li:')).map(r => [r.id, r.deleted, r.updatedAt]));
+    };
+    expect(await run(true)).toBe(await run(false));
+  });
+});

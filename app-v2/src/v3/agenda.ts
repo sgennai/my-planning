@@ -160,4 +160,6 @@ export function agendaFor(data: AgendaData, date: Date, feeds: FeedCache, opts: 
 }
 
 export const clock = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
-export const lasting = (min: number) => (min >= 60 ? `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60}` : ''}` : `${min} min`);
+/** "45 min", "1 hour", "2 hours", "1 h 30": as the design board says it. */
+export const lasting = (min: number) => (min < 60 ? `${min} min`
+  : min % 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}` : `${min / 60} hour${min === 60 ? '' : 's'}`);

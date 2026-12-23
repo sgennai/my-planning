@@ -105,6 +105,13 @@ async function functional(name, engine, opts) {
       const settings = page.getByRole('dialog', { name: 'Settings' });
       await settings.waitFor();
       c('Settings opens over This week, with the focus inside', await page.evaluate(() => !!document.activeElement?.closest('.settings-modal')));
+      // Habits are Routine's: Settings keeps the categories only, no second list of routine items to add to.
+      await settings.getByRole('button', { name: 'Categories', exact: true }).click();
+      c('Settings offers no old routine items: categories only, Routine named as the place for habits',
+        await settings.getByText('Routine Items').count() === 0 && await settings.getByRole('button', { name: '+ Add item' }).count() === 0
+        && await settings.getByText('Habits are added and changed in Routine.').isVisible()
+        && await settings.getByRole('button', { name: 'Routines', exact: true }).count() === 0);
+      await settings.getByRole('button', { name: /^Calendars/ }).click();
       await page.keyboard.press('Tab');
       await page.keyboard.press('Shift+Tab');
       await page.keyboard.press('Shift+Tab');
@@ -218,7 +225,7 @@ async function layout(screen) {
   await fetch(`${base}/__pilot/reset`, { method: 'POST' });
   const browser = await (screen.moteur === 'webkit' ? webkit : chromium).launch();
   const { context } = await isolatedContext(browser, {
-    viewport: screen.viewport, hasTouch: screen.tactile, isMobile: screen.tactile && screen.viewport.width < 900,
+    viewport: screen.viewport, hasTouch: screen.tactile, isMobile: screen.tactile && screen.viewport.width < 900, colorScheme: screen.theme,
     ...(screen.reducedMotion && { reducedMotion: 'reduce' }),
   });
   const page = await context.newPage();
@@ -235,6 +242,9 @@ async function layout(screen) {
     const list = [...targets.map(([selector, id, which]) => ({ selector, id, which })), ...fields.map(([selector, id]) => ({ selector, id, champ: true }))];
     for (const t of list) {
       if (!(await mark(t.selector, t.id, t.which))) { issues.push(`${where}: ${t.id} / not found`); continue; }
+      // A field left focused keeps itself in view on a phone (WebKit scrolls back to it): leave it first, as the
+      // keyboard closing would, so the target is measured where a person brings it.
+      await page.evaluate(() => document.activeElement?.blur?.());
       if (t.which !== 'last') await page.evaluate(() => document.querySelector('[data-qa]')?.scrollIntoView({ block: 'center' }));
       await page.waitForTimeout(150);
       try { await kit.verifier(page, { cibles: [{ id: t.id, selector: '[data-qa]', champ: !!t.champ }], obstacles: ['.v3s-bottom'], zone: '.v3s-main' }); }

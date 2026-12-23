@@ -4721,6 +4721,7 @@
       justify-content: space-between;
       margin-bottom: 14px;
     }
+    .rm-routine-elsewhere { margin: 4px 0 0; font-size: 14px; line-height: 1.5; color: var(--muted-2); }
     .rm-section-title {
       font-size: 11px;
       font-weight: 700;

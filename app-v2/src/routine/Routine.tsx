@@ -313,7 +313,7 @@ export function RoutineManagerModal({ routine, onClose, onUpdateItem, onAddItem,
   onSetCategoryEmoji, onResetCategoryEmoji, userCategoryEmojis,
   onSetCategoryLabel, onResetCategoryLabel, userCategoryLabels,
   userCategories, onAddUserCategory, onUpdateUserCategory, onDeleteUserCategory, usedCategories,
-  embedded = false }) {
+  embedded = false, categoriesOnly = false }) {
   const CATS = categoryStyles || CATEGORY_STYLES;
   const [emojiPickerCat, setEmojiPickerCat] = useState(null);
   const [labelEdits, setLabelEdits] = useState({});
@@ -491,7 +491,11 @@ export function RoutineManagerModal({ routine, onClose, onUpdateItem, onAddItem,
 
       <div className="rm-section-divider" />
 
-      {/* ── Section 2: Routine Items ── */}
+      {/* V3: habits are added and changed in Routine only; this list (a second way in) is left out there. */}
+      {categoriesOnly ? (
+        <p className="rm-routine-elsewhere">Habits are added and changed in Routine. These categories colour This week.</p>
+      ) : (
+      /* ── Section 2: Routine Items ── */
       <div className="rm-section">
         <div className="rm-section-header">
           <div className="rm-section-title">Routine Items</div>
@@ -574,6 +578,7 @@ export function RoutineManagerModal({ routine, onClose, onUpdateItem, onAddItem,
           );
         })}
       </div>
+      )}
     </div>
   );
 

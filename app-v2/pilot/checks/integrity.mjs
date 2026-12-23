@@ -12,6 +12,9 @@ import { isV3, keep, openApp, recordsOf, section, setDark, toConversation, toInt
 
 if (!process.env.WRANGLER) throw new Error('integrity needs WRANGLER (the real Worker).');
 const { check, done } = tally('integrity');
+// Drive's editions as of Tuesday 22 December (its AI Challenge has the question kept here), whatever today is;
+// the pages and the Worker keep the real clock.
+const DRIVE_NOW = '2026-12-22T09:00:00.000Z';
 const browser = await chromium.launch();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const focus = page => page.evaluate(() => window.dispatchEvent(new Event('focus')));
@@ -71,7 +74,7 @@ async function withTakeaway(d) {
 
 // ── REL-12, both orders ──────────────────────────────────────────────────
 for (const order of ['tick, then correction', 'correction, then tick']) {
-  const server = await startServer({ port: 8881 });
+  const server = await startServer({ port: 8881, now: DRIVE_NOW });
   const A = await device(server);
   try {
     await withTakeaway(A);
@@ -125,7 +128,7 @@ for (const order of ['tick, then correction', 'correction, then tick']) {
 
 // ── REL-02: a pull applied, the push refused ────────────────────────────
 {
-  const server = await startServer({ port: 8883 });
+  const server = await startServer({ port: 8883, now: DRIVE_NOW });
   const A = await device(server); const B = await device(server);
   try {
     await openApp(A.page, server.base); await sleep(3000);
@@ -156,8 +159,8 @@ for (const order of ['tick, then correction', 'correction, then tick']) {
 const VERSIONS = [['quietdock', '9ff4cfb, 23 Nov'], ['nav21', 'b0c320b, 25 Nov'], ['nav22', '4499e22, 8 Dec'], ['prod', '9529bc6, production']];
 let port = 8885;
 for (const [name, about] of VERSIONS) {
-  const candidate = await startServer({ port });
-  const old = await startServer({ port: port + 3, dist: `old-${name}`, upstream: port + 1 });
+  const candidate = await startServer({ port, now: DRIVE_NOW });
+  const old = await startServer({ port: port + 3, dist: `old-${name}`, upstream: port + 1, now: DRIVE_NOW });
   port += 10;
   const A = await device(candidate); const O = await device(old);
   const tag = `REL-11 ${name} (${about})`;

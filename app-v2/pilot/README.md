@@ -35,6 +35,7 @@ the flag as the production build leaves it), syncing to the bench so it can be t
 ```sh
 PLAYWRIGHT_CORE=<a playwright-core 1.60.0 folder> KIT_QA=<the V3 kit's qa/controle.mjs> node pilot/checks/run-all.mjs
 WRANGLER=<wrangler 4.x> PLAYWRIGHT_CORE=… node pilot/checks/integrity.mjs   # REL-12, REL-02, REL-11, real Worker
+WRANGLER=<wrangler 4.x> PLAYWRIGHT_CORE=… node pilot/checks/reconcile.mjs   # the weekly reconciliation, real Worker
 PLAYWRIGHT_CORE=… node pilot/checks/deliver.mjs                              # the candidate: install, offline, upgrade, rollback
 npx vitest run
 ```

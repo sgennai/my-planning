@@ -98,18 +98,23 @@
 
 /* ── The bottom bar (its own row, never over the content) ────────────── */
 .v3s-bottom {
-  flex: none;
-  display: flex; justify-content: space-around; gap: 4px;
-  padding: 7px max(10px, env(safe-area-inset-right)) max(7px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  /* The design board's floating pill, still its own row: the page never runs under it. */
+  flex: none; align-self: center;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px;
+  width: min(450px, calc(100% - 28px)); box-sizing: border-box;
+  margin: 8px auto calc(10px + env(safe-area-inset-bottom));
+  padding: 5px;
   background: var(--v3-glass);
-  border-top: 1px solid var(--v3-line);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+  border: 1px solid var(--v3-edge); border-radius: 23px;
+  box-shadow: 0 5px 25px rgba(7, 13, 40, .1);
   z-index: 300;
 }
 .v3s-tab {
-  flex: 1 1 0; max-width: 120px; min-height: 52px; padding: 5px 4px;
+  min-width: 0; min-height: 50px; padding: 7px 1px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-  border: 0; border-radius: 15px; background: none;
-  font-size: calc(12 * var(--v3-px)) !important; font-weight: 600; color: var(--v3-subtle) !important;
+  border: 0; border-radius: 17px; background: none;
+  font-size: calc(11.5 * var(--v3-px)) !important; font-weight: 600; color: var(--v3-subtle) !important;
 }
 .v3s-tab[aria-current='page'] { background: var(--v3-selected); color: var(--v3-accent) !important; }
 @media (orientation: landscape) and (max-height: 520px) {
@@ -232,10 +237,10 @@
    centred on the page, not on the window. */
 .v3s { --v3-bottom-h: 0px; --v3-side-w: var(--v3-rail-w); }
 @media (max-width: 1000px) {
-  .v3s { --v3-bottom-h: calc(60px + max(7px, env(safe-area-inset-bottom))); --v3-side-w: 0px; }
+  .v3s { --v3-bottom-h: calc(80px + env(safe-area-inset-bottom)); --v3-side-w: 0px; }
 }
 @media (max-width: 1000px) and (orientation: landscape) and (max-height: 520px) {
-  .v3s { --v3-bottom-h: calc(52px + max(7px, env(safe-area-inset-bottom))); }
+  .v3s { --v3-bottom-h: calc(74px + env(safe-area-inset-bottom)); }
 }
 .v3s.is-bare { --v3-bottom-h: 0px; --v3-side-w: 0px; }
 .v3s .intel-note { left: calc(50% + var(--v3-side-w) / 2); bottom: calc(max(var(--v3-bottom-h), env(safe-area-inset-bottom)) + 16px); }
