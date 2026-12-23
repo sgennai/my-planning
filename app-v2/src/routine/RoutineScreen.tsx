@@ -56,6 +56,7 @@ function Status({ row }: { row: ResolvedActivity }) {
 
 /** What a tap on the tile did, said in words, so a stray tap is noticed. */
 function stateLabel(row: ResolvedActivity): string {
+  if (row.skipped && !row.done) return 'Set aside for today. Tap to mark it done.';
   if (!row.sets) return row.done ? 'Completed.' : 'Not completed.';
   if (row.done) return `All ${row.sets} sets done. Tap to start again.`;
   return `${row.setsDone} of ${row.sets} sets done. Tap to log set ${row.setsDone + 1}.`;
@@ -365,9 +366,13 @@ type Persist = (
 interface Props {
   data: RoutineScreenData;
   onPersist: Persist;
+  /** V3: a day's rows with This week's exceptions applied, as Today and the agenda read them (v3/day.ts). */
+  dayExceptions?: (rows: ResolvedActivity[], date: DayKey, index: ReturnType<typeof buildCompletionIndex>) => ResolvedActivity[];
+  /** V3: what else a tap changes (a tap on a habit This week set aside for the day brings it back). */
+  afterToggle?: (next: RoutineScreenData, activityId: string, date: DayKey) => RoutineScreenData;
 }
 
-export function RoutineScreen({ data, onPersist }: Props) {
+export function RoutineScreen({ data, onPersist, dayExceptions, afterToggle }: Props) {
   const now = useMinuteClock();
   const today = useMemo(() => dayKeyOf(now), [now]);
   const [viewDate, setViewDate] = useState<DayKey>(today);
@@ -406,12 +411,13 @@ export function RoutineScreen({ data, onPersist }: Props) {
   }, [log, activities, today, onPersist]);
 
   const rows: ResolvedActivity[] = useMemo(() => {
-    const all = activitiesForDay(activities, viewDate, 'routine')
+    const resolved = activitiesForDay(activities, viewDate, 'routine')
       .map(a => resolveActivity(a, index, viewDate));
+    const all = dayExceptions ? dayExceptions(resolved, viewDate, index) : resolved;
     const required = all.filter(r => r.activity.required !== false);
     const optional = all.filter(r => r.activity.required === false);
     return [...required, ...optional];
-  }, [activities, index, viewDate]);
+  }, [activities, index, viewDate, dayExceptions]);
 
   // Progress counts every scheduled activity, the podcast included — only
   // its presentation moves to the left column.
@@ -446,13 +452,14 @@ export function RoutineScreen({ data, onPersist }: Props) {
   const handleToggle = useCallback((a: RoutineActivity) => {
     onPersist((current: RoutineScreenData) => {
       const currentLog = current.progressLog || EMPTY;
-      return {
+      const next = {
         ...current,
         progressLog: toggleActivity(currentLog, a, viewDate, buildCompletionIndex(currentLog)),
         lastModified: new Date().toISOString(),
       };
+      return afterToggle ? afterToggle(next, a.id, viewDate) : next;
     });
-  }, [viewDate, onPersist]);
+  }, [viewDate, onPersist, afterToggle]);
 
   // After each tap on an activity done in sets, a short note of where it
   // stands, with an undo: a stray tap while scrolling, or the tap that starts

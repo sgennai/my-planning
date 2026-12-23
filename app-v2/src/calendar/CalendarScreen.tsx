@@ -13,12 +13,17 @@ import { BlockPopover } from './week/BlockPopover';
 import { AgendaView, ReferenceLibraryModal } from '../routine/Routine';
 import { RoutineItemPopover } from '../routine/RoutineItemPopover';
 import { routineItemsFromActivities, legacyCompletionMap, mergeLegacyCompletions, applyLegacyItemChanges, activityFromLegacyItem } from '../routine/derive';
-import { buildCompletionIndex, setCompletion, clearCompletion, stateOf } from '../routine/engine';
+import { upcoming, withSetAside, isPlaceMarker, doneMap, clearDayException } from '../v3/day';
+import { buildCompletionIndex, setCompletion, clearCompletion, stateOf, toggleActivity } from '../routine/engine';
 import { dayKeyFromLocalDate } from '../routine/dates';
 import { WeatherStrip, InboxModal, SettingsModal, WeeklyResetOverlay } from '../ui/widgets';
 import { hasReviewDraft } from '../ui/review-draft';
 import { scheduleModuleBlocks } from '../modules/generator';
-import { useCalendarFeeds, workShown, setWorkShown } from '../v3/agenda';
+import { useCalendarFeeds, shownOnDevice, setShownOnDevice, useShownOnDevice } from '../v3/agenda';
+
+const PLAN_KEY = k => `my-planning-v3-plan-${k}`;
+const recallPlan = k => { try { return sessionStorage.getItem(PLAN_KEY(k)); } catch { return null; } };
+const keepPlan = (k, v) => { try { sessionStorage.setItem(PLAN_KEY(k), v); } catch { /* not kept */ } };
 
 // Stable empty defaults — hoisted so inline `|| []`/`|| {}` don't create
 // new references on every render and silently invalidate useMemo deps.
@@ -80,7 +85,7 @@ export function MicroTracker({ tracker, onToggle, viewDate }) {
 // `v3` (ROUTINE V3's This week): the week first, Work hidden unless shown on this device, Personal beside
 // Household, the calendars read from V3's shared store, and Todoist only written when you add a task (opening
 // the week sends nothing). Settings, the Inbox and the weekly review are the shell's. Without it, as before.
-export function CalendarScreen({ data, saving, lastSyncedAt, error, onReload, onSignOut, onPersist, onOpenPractice, onOpenModules, onOpenIntake, onOpenCreate, pendingCalAction, onClearPendingAction, v3 = null as null | { onSettings: () => void; onReview: () => void; onInbox: () => void } }) {
+export function CalendarScreen({ data, saving, lastSyncedAt, error, onReload, onSignOut, onPersist, onOpenPractice, onOpenModules, onOpenIntake, onOpenCreate, pendingCalAction, onClearPendingAction, v3 = null as null | { onSettings: () => void; onReview: () => void; onInbox: () => void; onWeather?: () => void; onBack?: (() => void) | null } }) {
   const isMobile = useMediaQuery('(max-width: 759px)');
   const now = useTickingClock(60000);
 
@@ -98,16 +103,19 @@ export function CalendarScreen({ data, saving, lastSyncedAt, error, onReload, on
   // `routineCompletions` map.
   const completionIndex = useMemo(
     () => buildCompletionIndex(data.progressLog), [data.progressLog]);
+  // V3: done as Routine counts it, a habit in parts or sets included (v3/day.ts).
   const routineCompletions = useMemo(
-    () => mergeLegacyCompletions(legacyCompletionMap(completionIndex), data.routineCompletions),
-    [completionIndex, data.routineCompletions]);
+    () => mergeLegacyCompletions(v3 ? doneMap(data.routineActivities, data.progressLog) : legacyCompletionMap(completionIndex), data.routineCompletions),
+    [v3, data.routineActivities, data.progressLog, completionIndex, data.routineCompletions]);
   // View routing: 'today' = daily compass (default landing), 'plan' = full week canvas
   const [mainView, setMainView] = useState(v3 ? 'plan' : 'today');
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
   const [dayView, setDayView] = useState(null); // null = week view, 0..6 = visual column
   // Plan view selector: 'timeline' (agenda bands) | 'day' (single-day grid) | 'week' (week grid)
   // V3: the week on a wide screen; on a phone, where seven columns don't fit, the timeline (Week one tap away).
-  const [planView, setPlanView] = useState(() => (v3 && window.matchMedia('(min-width: 761px)').matches ? 'week' : 'timeline'));
+  // V3.1: back in This week, the view and the Routine filter you left (this tab only, like the place you were).
+  const [planView, setPlanViewState] = useState(() => (v3 && recallPlan('view')) || (v3 && window.matchMedia('(min-width: 761px)').matches ? 'week' : 'timeline'));
+  const setPlanView = useCallback((v) => { setPlanViewState(v); if (v3) keepPlan('view', v); }, [v3]);
   const [weekendCollapsed, setWeekendCollapsed] = useState(false);
   const [todoPickerOpen, setTodoPickerOpen] = useState(false); // ＋ Add from Todoist picker (Commit 2)
   const [showPastTodoist, setShowPastTodoist] = useState(false);
@@ -142,7 +150,12 @@ export function CalendarScreen({ data, saving, lastSyncedAt, error, onReload, on
   const [weatherDayTab, setWeatherDayTab] = useState(0); // 0=today, 1=tomorrow, 2=day-after
   const [weatherVisible, setWeatherVisible] = useState(false);
   const [heroVisible, setHeroVisible] = useState(true); // daily=true, weekly=false by default
-  const [calendarToggles, setCalendarToggles] = useState(() => ({ routine: true, work: v3 ? workShown() : true, household: true, personal: true }));
+  // V3: each calendar shown or not as this device keeps it (Settings, "Show in agenda"); Routine as you left it.
+  const [calendarToggles, setCalendarToggles] = useState(() => (v3
+    ? { routine: recallPlan('routine') !== 'hidden', work: shownOnDevice('work'), household: shownOnDevice('household'), personal: shownOnDevice('personal') }
+    : { routine: true, work: true, household: true, personal: true }));
+  const shownHere = useShownOnDevice();
+  useEffect(() => { if (v3) setCalendarToggles(t => ({ ...t, ...shownHere })); }, [v3, shownHere]);
   const [todosExpanded, setTodosExpanded] = useState(true);
   const [calendarsExpanded, setCalendarsExpanded] = useState(true);
 
@@ -509,6 +522,9 @@ export function CalendarScreen({ data, saving, lastSyncedAt, error, onReload, on
     const dayKey = dayKeyFromLocalDate(date);
     persistData(d => {
       const index = buildCompletionIndex(d.progressLog);
+      // V3: the tick Routine makes, so a habit in parts or sets is ticked there too (one model of the habit).
+      const activity = v3 && (d.routineActivities || []).find(a => a.id === itemId);
+      if (activity) return clearDayException({ ...d, progressLog: toggleActivity(d.progressLog, activity, dayKey, index) }, itemId, dayKey);
       const done = stateOf(index, itemId, dayKey) === 'done';
       return {
         ...d,
@@ -517,7 +533,7 @@ export function CalendarScreen({ data, saving, lastSyncedAt, error, onReload, on
           : setCompletion(d.progressLog, itemId, dayKey, 'done'),
       };
     });
-  }, [persistData]);
+  }, [persistData, v3]);
 
   const toggleMicroSlot = useCallback((hour, date) => {
     const key = `micro-strength:h${hour}:${startOfDay(date).toISOString()}`;
@@ -791,9 +807,10 @@ export function CalendarScreen({ data, saving, lastSyncedAt, error, onReload, on
     }));
   }, [persistData]);
 
-  // Auto-prompt geolocation on first load if we don't have coords + user hasn't declined
+  // Auto-prompt geolocation on first load if we don't have coords + user hasn't declined.
+  // V3.1: never on opening; the position is asked for only from "Set up weather" (v3/WeatherSettings.tsx).
   useEffect(() => {
-    if (weatherSettings.source === 'unset' && weatherSettings.lat == null) {
+    if (!v3 && weatherSettings.source === 'unset' && weatherSettings.lat == null) {
       requestGeolocation();
     }
     // eslint-disable-next-line
@@ -899,11 +916,12 @@ export function CalendarScreen({ data, saving, lastSyncedAt, error, onReload, on
   }, [now, viewDayOffset]);
   const isToday = viewDayOffset === 0;
 
-  const tdOverrides = data.overrides || _EMPTY_OBJ;
+  // V3: Routine's "set aside" leaves the day here as a skip does (v3/day.ts); before V3, the overrides as stored.
+  const tdOverrides = useMemo(() => (v3 ? withSetAside(data.overrides || _EMPTY_OBJ, data.progressLog) : (data.overrides || _EMPTY_OBJ)), [v3, data.overrides, data.progressLog]);
   const tdCompletions = routineCompletions;
   const CATS = categoryStyles || CATEGORY_STYLES;
 
-  const todayItems = useMemo(() => {
+  const todayAll = useMemo(() => {
     const items = [];
     const routineToday = applyElsewhereFilter(
       resolvedRoutineForDate(routine, tdOverrides, viewDate, tdCompletions),
@@ -932,21 +950,26 @@ export function CalendarScreen({ data, saving, lastSyncedAt, error, onReload, on
         color: occ.color || (occ.source === 'work' ? '#8C8C96' : '#7896AF'), colorVal: occ.colorVal, _ics: occ, allDay: occ.allDay });
     });
     items.sort((a, b) => a.startMin - b.startMin);
-    return items.filter(it => {
-      if (it.kind === 'routine' && !calendarToggles.routine) return false;
-      if (it.kind === 'ics') {
-        if (it.note === 'WORK' && !calendarToggles.work) return false;
-        if (it.note === 'HOUSEHOLD' && !calendarToggles.household) return false;
-        if (it.note === 'PERSONAL' && !calendarToggles.personal) return false;
-      }
-      return true;
-    });
-  }, [routine, tdOverrides, tdCompletions, elsewhere, now, viewDate, blocks, projects, icsOccurrences, calendarToggles]);
+    return items;
+  }, [routine, tdOverrides, tdCompletions, elsewhere, now, viewDate, blocks, projects, icsOccurrences]);
+  // What each chip of the calendars band hides from this day (This week's filters).
+  const hiddenBy = (it) => (it.kind === 'routine' ? (calendarToggles.routine ? null : 'Routine')
+    : it.kind === 'ics' ? ({ WORK: 'work', HOUSEHOLD: 'household', PERSONAL: 'personal' }[it.note] && !calendarToggles[{ WORK: 'work', HOUSEHOLD: 'household', PERSONAL: 'personal' }[it.note]]
+      ? ({ WORK: 'Work', HOUSEHOLD: 'Household', PERSONAL: 'Personal' }[it.note]) : null)
+    : null);
+  const todayItems = useMemo(() => todayAll.filter(it => !hiddenBy(it)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [todayAll, calendarToggles]);
+  const hiddenToday = useMemo(() => [...new Set(todayAll.map(hiddenBy).filter(Boolean))],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [todayAll, calendarToggles]);
 
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const tdCurrentItems = todayItems.filter(it => !it.allDay && it.startMin <= nowMin && (it.startMin + it.duration) > nowMin && !it.completed && it.category !== 'elsewhere' && it.category !== 'supplement');
   const tdCurrent = tdCurrentItems[0];
-  const tdUpcoming = todayItems.filter(it => it.startMin > nowMin && !it.completed && it.category !== 'elsewhere' && it.category !== 'supplement');
+  // V3: every timed activity of the day counts, supplements included, as in Today and Routine (v3/day.ts).
+  const tdUpcoming = v3 ? upcoming(todayItems, nowMin)
+    : todayItems.filter(it => it.startMin > nowMin && !it.completed && it.category !== 'elsewhere' && it.category !== 'supplement');
   const tdNext = tdUpcoming[0];
   const tdThen = tdUpcoming[1];
   const fmtHeroTime = (m) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
@@ -1201,7 +1224,7 @@ export function CalendarScreen({ data, saving, lastSyncedAt, error, onReload, on
     }
     return out;
   })();
-  const planAgendaItems = todayItems.filter(it => it.category !== 'supplement' && it.category !== 'elsewhere');
+  const planAgendaItems = todayItems.filter(it => (v3 ? !isPlaceMarker(it.category) : it.category !== 'supplement' && it.category !== 'elsewhere'));
   // All-day calendar events render in a compact strip at the top, not as a 24h card.
   const planAllDay = planAgendaItems.filter(it => it.kind === 'ics' && it.allDay);
   const planTimed = planAgendaItems.filter(it => !(it.kind === 'ics' && it.allDay));
@@ -1258,10 +1281,19 @@ export function CalendarScreen({ data, saving, lastSyncedAt, error, onReload, on
 
       {/* Page header */}
       <div className="ph">
+        {v3 && v3.onBack && (
+          <button className="plan-back" onClick={v3.onBack}><span aria-hidden>‹</span>Today</button>
+        )}
         <div className="ph-top">
           <div>
+            {v3 && <h1 className="t plan-v3-title">This week</h1>}
             <div className="eb">{planEyebrow}</div>
           </div>
+          {v3 && currentTemp == null && (
+            <button className="plan-textbtn plan-weather-setup" onClick={v3.onWeather}>
+              {weatherSettings.lat != null ? 'Weather' : 'Set up weather'}
+            </button>
+          )}
           {currentTemp != null && (
             <div className="plan-weather" tabIndex={0} aria-label="Weather, next 3 days">
               <svg className="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2" /></svg>
@@ -1310,8 +1342,8 @@ export function CalendarScreen({ data, saving, lastSyncedAt, error, onReload, on
         {planView === 'day' ? (
           <div className="plan-day-grid day-view">
             <WeekGrid
-              routine={routine.filter(it => it.category !== 'supplement')}
-              overrides={data.overrides || {}}
+              routine={v3 ? routine : routine.filter(it => it.category !== 'supplement')}
+              overrides={tdOverrides}
               scheduledBlocks={blocks}
               projects={projects}
               weekStart={dayGridWeekStart}
@@ -1340,6 +1372,11 @@ export function CalendarScreen({ data, saving, lastSyncedAt, error, onReload, on
                 <span className="ag-allday-title">{it.title}</span>
               </div>
             ))}
+          </div>
+        )}
+        {v3 && hiddenToday.length > 0 && (
+          <div className="plan-filter-scope" role="note">
+            {hiddenToday.join(', ')} {hiddenToday.length > 1 ? 'are' : 'is'} hidden here by your filter{hiddenToday.length > 1 ? 's' : ''} (the chips under Week).
           </div>
         )}
         {planTimed.length === 0
@@ -1402,15 +1439,20 @@ export function CalendarScreen({ data, saving, lastSyncedAt, error, onReload, on
             </button>
           </div>
         </div>
-        <div className="mini-card">
+        <div className="mini-card plan-upnext" role="region" aria-label="Up next">
           <div className="mt">Up next</div>
-          {tdNext ? (
+          {v3 && !isToday ? (
+            <div className="mp">Up next is for today. <button className="plan-textbtn" onClick={planToday}>Back to today</button></div>
+          ) : tdNext ? (
             <>
               <div className="mlead">{tdNext.kind === 'routine' && CATS[tdNext.category] && CATS[tdNext.category].emoji ? `${CATS[tdNext.category].emoji} ` : ''}{tdNext.title}</div>
               <div className="msub">{fmtHeroTime(tdNext.startMin)}{tdThen ? ` · then ${fmtHeroTime(tdThen.startMin)} ${tdThen.title}` : ''}</div>
             </>
           ) : (
             <div className="mp">Nothing else scheduled today.</div>
+          )}
+          {v3 && hiddenToday.length > 0 && (
+            <div className="mp plan-filter-scope" role="note">Among what's shown here. Hidden by your filters: {hiddenToday.join(', ')}.</div>
           )}
         </div>
           <div className="mini-card">
@@ -1498,9 +1540,9 @@ export function CalendarScreen({ data, saving, lastSyncedAt, error, onReload, on
           </div>
         </div>
 
-        {/* RIGHT — supplements + micro-strength */}
+        {/* RIGHT — supplements + micro-strength (V3: supplements are in the day's timeline with their tick) */}
         <div className="rcol">
-          <div className="mini-card">
+          {!v3 && <div className="mini-card">
             <div className="mt-row"><div className="mt">Supplements</div><span className="mt-count">{supplementsTaken} / {supplementItems.length} taken</span></div>
             {supplementItems.length === 0 ? (
               <div className="empty-line">No supplements today.</div>
@@ -1515,7 +1557,7 @@ export function CalendarScreen({ data, saving, lastSyncedAt, error, onReload, on
                 ))}
               </div>
             )}
-          </div>
+          </div>}
           {microTracker && (
             <div className="mini-card">
               <div className="mt-row"><div className="mt">Micro-Strength</div><span className="mt-count">{microTracker.doneCount} / {microTracker.total} done</span></div>
@@ -1563,8 +1605,9 @@ export function CalendarScreen({ data, saving, lastSyncedAt, error, onReload, on
               aria-pressed={calendarToggles[key]}
               onClick={() => {
                 setCalendarToggles(t => ({ ...t, [key]: !t[key] }));
-                // V3: whether Work shows is kept on this device (hidden until shown).
-                if (v3 && key === 'work') setWorkShown(!calendarToggles.work);
+                // V3: a calendar's chip is its "Show in agenda" on this device; Routine's is kept for this tab.
+                if (v3 && key !== 'routine') setShownOnDevice(key, !calendarToggles[key]);
+                if (v3 && key === 'routine') keepPlan('routine', calendarToggles.routine ? 'hidden' : 'shown');
               }}
             >
               <span className="sw" style={{ background: sw }} />
@@ -1579,8 +1622,8 @@ export function CalendarScreen({ data, saving, lastSyncedAt, error, onReload, on
         </div>
         <div className="calendar-panel">
           <WeekGrid
-            routine={routine.filter(it => it.category !== 'supplement')}
-            overrides={data.overrides || {}}
+            routine={v3 ? routine : routine.filter(it => it.category !== 'supplement')}
+            overrides={tdOverrides}
             scheduledBlocks={blocks}
             projects={projects}
             weekStart={weekStart}

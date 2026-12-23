@@ -111,6 +111,8 @@ const ICS_EVENTS = {
   household: [['hh-1', 'School concert', '20261222T170000Z', '20261222T180000Z']],
   work: [['wk-1', 'Quarterly business review', '20261222T130000Z', '20261222T140000Z']],
   personal: [['pe-1', 'Dentist', '20261222T103000Z', '20261222T110000Z']],
+  // A Household appointment at 10:30 Paris, before the 11:00 habit (agenda.mjs: the other source comes first).
+  'household-early': [['hh-1', 'School concert', '20261222T170000Z', '20261222T180000Z'], ['hh-2', 'Plumber visit', '20261222T093000Z', '20261222T100000Z']],
 };
 const icsOf = feed => ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//pilot//made-up//EN',
   ...(ICS_EVENTS[feed] || []).flatMap(([uid, summary, start, end]) => ['BEGIN:VEVENT', `UID:${uid}`, `SUMMARY:${summary}`, `DTSTART:${start}`, `DTEND:${end}`, 'END:VEVENT']),
@@ -219,7 +221,7 @@ const server = createServer(async (req, res) => {
 
     if (path === '/__pilot/proxy' || path === '/__pilot/proxy/') {
       const target = url.searchParams.get('url') || '';
-      const feed = ['household', 'work', 'personal'].find(f => target.includes(f));
+      const feed = ['household-early', 'household', 'work', 'personal'].find(f => target.includes(f));
       proxySeen.ics.push(feed || 'unknown');
       return feed ? send(res, 200, icsOf(feed), { 'Content-Type': 'text/calendar; charset=utf-8' }) : fail(res, 404, 'not-found', 'No such calendar.');
     }

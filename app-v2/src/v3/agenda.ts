@@ -7,13 +7,14 @@
 // The calendars: Household and Work (Settings, as before) and Personal, set up here: its address is kept in
 // its own record (`cal:personal` in `content`), never added to the calendars settings object that older
 // versions rewrite whole. Work is hidden unless shown on this device. Routine is the only source of habits:
-// its timed activities come from the activity list, with each day's skips, moves and edits (Plan's overrides).
+// its timed activities come from the activity list, with each day's skips, moves and edits (Plan's overrides)
+// and what Routine set aside (day.ts: one reading of the day for every view).
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { fetchICS, proxyKeyFor, expandEventsForWindow } from '../helpers/ics-parser';
 import { resolvedRoutineForDate, blocksForDate, startOfDay, addDays, toMinutes } from '../helpers/calendar-utils';
-import { routineItemsFromActivities, legacyCompletionMap, mergeLegacyCompletions } from '../routine/derive';
-import { buildCompletionIndex } from '../routine/engine';
+import { routineItemsFromActivities, mergeLegacyCompletions } from '../routine/derive';
 import { parseColorVal } from '../storage/data';
+import { withSetAside, doneMap } from './day';
 
 export type FeedKey = 'household' | 'personal' | 'work';
 export interface FeedState { events: unknown[]; lastFetched: Date; error: string }
@@ -35,15 +36,25 @@ export function withPersonal(content: unknown[] | undefined, url: string, label 
   return url.trim() ? [...list, { id: PERSONAL_ID, type: CALENDAR_SOURCE, url: url.trim(), label: label.trim() || 'Personal', color }] : list;
 }
 
-// ── Work, shown or not, on this device ────────────────────────────────────
-const WORK_KEY = 'my-planning-v3-show-work';
-const workListeners = new Set<() => void>();
-export const workShown = (): boolean => { try { return localStorage.getItem(WORK_KEY) === 'shown'; } catch { return false; } };
-export function setWorkShown(on: boolean) {
-  try { localStorage.setItem(WORK_KEY, on ? 'shown' : 'hidden'); } catch { /* not kept: this session only */ }
-  workListeners.forEach(f => f());
+// ── Each calendar shown or not in the agenda, on this device ───────────────
+// A device's own choice (V3.1, 1.2): kept in this browser, never synced, so hiding a calendar on the iPhone
+// leaves the Mac as it was. Work is hidden until shown; Household and Personal are shown until hidden.
+const SHOW_KEY = (k: FeedKey) => `my-planning-v3-show-${k}`;
+const showListeners = new Set<() => void>();
+export const shownOnDevice = (k: FeedKey): boolean => {
+  try { const v = localStorage.getItem(SHOW_KEY(k)); return v === null ? k !== 'work' : v === 'shown'; } catch { return k !== 'work'; }
+};
+export function setShownOnDevice(k: FeedKey, on: boolean) {
+  try { localStorage.setItem(SHOW_KEY(k), on ? 'shown' : 'hidden'); } catch { /* not kept: this session only */ }
+  showSnapshot = readShown();
+  showListeners.forEach(f => f());
 }
-export const useWorkShown = () => useSyncExternalStore(f => { workListeners.add(f); return () => workListeners.delete(f); }, workShown);
+const readShown = () => ({ household: shownOnDevice('household'), personal: shownOnDevice('personal'), work: shownOnDevice('work') });
+let showSnapshot = readShown();
+export const useShownOnDevice = () => useSyncExternalStore(f => { showListeners.add(f); return () => showListeners.delete(f); }, () => showSnapshot);
+export const workShown = () => shownOnDevice('work');
+export const setWorkShown = (on: boolean) => setShownOnDevice('work', on);
+export const useWorkShown = () => useShownOnDevice().work;
 
 // ── The calendar store ────────────────────────────────────────────────────
 const FRESH_MS = 10 * 60 * 1000;
@@ -61,11 +72,14 @@ const urlsOf = (calendars: Calendars | undefined, personal: PersonalCalendar | n
   work: calendars?.workIcs || '',
 });
 
+let queued: [Calendars | undefined, PersonalCalendar | null] | null = null;
 export async function refreshCalendars(calendars: Calendars | undefined, personal: PersonalCalendar | null) {
   const proxy = calendars?.proxyUrl || '';
   const urls = urlsOf(calendars, personal);
   const key = `${proxy}|${urls.household}|${urls.personal}|${urls.work}`;
-  if (!proxy || refreshing) return;
+  // A calendar changed or removed while a fetch runs: fetched again with the new settings once it ends.
+  if (refreshing) { queued = [calendars, personal]; return; }
+  if (!proxy) { cache = {}; cacheKey = key; emit(); return; }
   refreshing = true;
   emit();
   const next: FeedCache = {};
@@ -74,8 +88,10 @@ export async function refreshCalendars(calendars: Calendars | undefined, persona
     try {
       next[k] = { events: await fetchICS(proxy, urls[k], proxyKeyFor(proxy, calendars?.syncUrl, calendars?.syncSecret)), lastFetched: new Date(), error: '' };
     } catch (e) {
-      // What was fetched before stays shown, with the error beside it.
-      next[k] = { events: (cache[k]?.events ?? []), lastFetched: cache[k]?.lastFetched ?? new Date(), error: (e as Error).message || 'Fetch failed' };
+      // What was fetched before stays shown, with the error beside it (the same address only: a calendar's
+      // events never stand for another address's).
+      const same = cacheKey.split('|')[(['household', 'personal', 'work'] as FeedKey[]).indexOf(k) + 1] === urls[k];
+      next[k] = { events: same ? (cache[k]?.events ?? []) : [], lastFetched: same ? (cache[k]?.lastFetched ?? new Date()) : new Date(), error: (e as Error).message || 'Fetch failed' };
     }
   }));
   cache = next;
@@ -83,6 +99,12 @@ export async function refreshCalendars(calendars: Calendars | undefined, persona
   fetchedAt = Date.now();
   refreshing = false;
   emit();
+  const again = queued;
+  queued = null;
+  if (again) {
+    const u = urlsOf(again[0], again[1]);
+    if (`${again[0]?.proxyUrl || ''}|${u.household}|${u.personal}|${u.work}` !== key) await refreshCalendars(...again);
+  }
 }
 
 /** The calendars, fetched now if never fetched with these settings or not for ten minutes. */
@@ -129,11 +151,11 @@ interface AgendaData {
 
 const SOURCE: Record<FeedKey, AgendaItem['source']> = { household: 'Household', personal: 'Personal', work: 'Work' };
 
-export function agendaFor(data: AgendaData, date: Date, feeds: FeedCache, opts: { work: boolean; personalColor?: string }): AgendaItem[] {
+export function agendaFor(data: AgendaData, date: Date, feeds: FeedCache, opts: { work: boolean; household?: boolean; personal?: boolean; personalColor?: string }): AgendaItem[] {
   const out: AgendaItem[] = [];
   const routine = routineItemsFromActivities(data.routineActivities as never);
-  const completions = mergeLegacyCompletions(legacyCompletionMap(buildCompletionIndex(data.progressLog)), data.routineCompletions as never);
-  for (const r of resolvedRoutineForDate(routine, data.overrides || {}, date, completions)) {
+  const completions = mergeLegacyCompletions(doneMap(data.routineActivities as never, data.progressLog), data.routineCompletions as never);
+  for (const r of resolvedRoutineForDate(routine, withSetAside(data.overrides as never, data.progressLog), date, completions)) {
     out.push({ id: `routine-${r.id}`, kind: 'routine', title: r.title, start: toMinutes(r.start), duration: r.duration || r.durationMin || 0, source: 'Routine', color: '#8A8FA3', done: !!r._completed });
   }
   for (const b of blocksForDate((data.scheduledBlocks || []) as never[], date) as Array<Record<string, unknown>>) {
@@ -145,6 +167,7 @@ export function agendaFor(data: AgendaData, date: Date, feeds: FeedCache, opts: 
   const colours: Record<FeedKey, string> = { household: parseColorVal(data.calendars?.householdColor || '#7896AF').hex || '#7896AF', personal: opts.personalColor || '#6E8BD6', work: '#8C8C96' };
   for (const k of ['household', 'personal', 'work'] as FeedKey[]) {
     if (k === 'work' && !opts.work) continue;
+    if ((k === 'household' && opts.household === false) || (k === 'personal' && opts.personal === false)) continue;
     const feed = feeds[k];
     if (!feed?.events?.length) continue;
     for (const o of expandEventsForWindow(feed.events as never[], from, to, k) as Array<{ uid: string; title: string; start: Date; end: Date; allDay?: boolean }>) {
