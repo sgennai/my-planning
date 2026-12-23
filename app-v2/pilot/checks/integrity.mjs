@@ -8,7 +8,7 @@
 //           directions, with changes waiting; then the device updated to the candidate and rolled back.
 // Needs WRANGLER (wrangler's bin) and PLAYWRIGHT_CORE.
 import { chromium, isolatedContext, readDb, startServer, tally, waitFor } from './lib.mjs';
-import { isV3, keep, openApp, recordsOf, section, setDark, toConversation, toIntelligence, toTakeaways } from './app.mjs';
+import { isV3, keep, openApp, recordsOf, section, setDark, toConversation, toIntelligence, toTakeaways, openFirstEdition } from './app.mjs';
 
 if (!process.env.WRANGLER) throw new Error('integrity needs WRANGLER (the real Worker).');
 const { check, done } = tally('integrity');
@@ -67,7 +67,7 @@ async function withTakeaway(d) {
   await openApp(d.page, d.server.base);
   await sleep(3000);
   await toIntelligence(d.page);
-  await d.page.getByRole('button', { name: /Open edition/ }).first().click();
+  await openFirstEdition(d.page);
   await keep(d.page, 'question for a cfo');
   await sleep(3000);
 }

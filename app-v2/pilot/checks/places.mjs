@@ -328,7 +328,8 @@ async function layout(screen) {
     await contrast('This week');
     await measure('This week', [['.plan-weather-setup', 'weather'], ...(await wide(page) ? [] : [['.plan-back', 'back']])]);
     await section(page, 'Briefings');
-    await page.locator('.v3b').waitFor();
+    // Once the editions are in (the list says Loading… until this device has read Drive).
+    await page.locator('.v3b-actions .v3-btn.is-primary').first().waitFor({ timeout: 15000 });
     await contrast('Briefings');
     await measure('Briefings', [['.v3b-actions .v3-btn.is-primary', 'open edition'], ['.v3b-actions .v3-btn:not(.is-primary)', 'mark as read']]);
     const openMenu = async item => {

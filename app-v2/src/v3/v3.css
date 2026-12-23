@@ -277,4 +277,6 @@
 .v3s .plan-screen .cal-commute-label { color: var(--v3-secondary); }
 .v3s .plan-screen .mini-month-day.out { color: var(--v3-subtle); }
 .v3s .plan-screen .mini-month-day.today { background: var(--mini-month-today-color, var(--v3-action)); color: #fff; }
+.v3s .plan-screen .day-header.today .day-header-date { background: var(--v3-action); color: #fff; }
+.v3s .plan-screen .day-header.today .day-header-name { color: var(--v3-accent); }
 .v3s .plan-screen .mini-month-nav-btn { width: 44px; height: 44px; color: var(--v3-secondary); }

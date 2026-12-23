@@ -219,6 +219,8 @@ export function IntelligenceScreen({ data, onPersist, onOpenArticle, request = n
   const { states, refreshed, refreshing, refresh } = useFeeds();
   const phone = useMatches(PHONE);
   const portrait = useMatches(PORTRAIT);
+  // V3.1: below a desktop width the feeds' tabs ran off the bar's edge, cut; Briefings' list reaches each feed.
+  const narrow = !useMatches('(min-width: 1001px)');
   const dark = useSyncExternalStore(watchTheme, isDark);
   const mode = phone ? 'single' : portrait ? 'drawer' : 'rail';
 
@@ -556,8 +558,8 @@ export function IntelligenceScreen({ data, onPersist, onOpenArticle, request = n
   const navTab = (v: View) => ({ id: v, label: tabLabel(v), count: v === 'saved' ? saved.length : undefined });
   const nav = (tools: ReactNode, lead?: ReactNode, inert?: boolean) => (
     <IntelligenceNav
-      // V3.1 on a phone: the feeds are reached from Briefings' list; their tabs, cut at the edge, are left out.
-      feeds={TodayList && phone ? [] : FEED_TABS.map(navTab)}
+      // V3.1 below a desktop width: the feeds are reached from Briefings' list; their tabs, cut at the edge, are left out.
+      feeds={TodayList && (phone || narrow) ? [] : FEED_TABS.map(navTab)}
       more={MORE_TABS.map(navTab)}
       view={view}
       onOpen={switchView}
@@ -571,7 +573,7 @@ export function IntelligenceScreen({ data, onPersist, onOpenArticle, request = n
     />
   );
   // What the open tab shows, named by it.
-  const panel = VIEWS.includes(view) && !(TodayList && phone && isFeed(view)) ? { id: PANEL, role: 'tabpanel', 'aria-labelledby': tabId(view) } : {};
+  const panel = VIEWS.includes(view) && !(TodayList && (phone || narrow) && isFeed(view)) ? { id: PANEL, role: 'tabpanel', 'aria-labelledby': tabId(view) } : {};
   const searchButton = (
     <button
       type="button"

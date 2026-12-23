@@ -57,6 +57,18 @@ export async function toIntelligence(page) {
   await page.getByRole('tab', { name: /^Takeaways/ }).first().waitFor();
 }
 
+/**
+ * The AI Challenge edition the list offers: today's by its Open edition, else its latest (V3.1's Briefings
+ * offers Open edition for the day's editions only; a check on the real clock may find none today).
+ */
+export async function openFirstEdition(page) {
+  await page.locator('.v3b-card, .intel-reader, .today-q').first().waitFor();
+  const v31 = await page.locator('.v3b').count();
+  const today = page.getByRole('button', { name: /Open edition/ }).first();
+  if (!v31 || await today.count()) { await today.click(); return; }
+  await page.locator('.v3b-card', { hasText: 'AI Challenge' }).locator('.v3b-latest').click();
+}
+
 export async function toToday(page) {
   await page.getByRole('tab', { name: /^(Today|Briefings)$/ }).first().click();
   await page.getByRole('button', { name: /Open edition/ }).first().waitFor();

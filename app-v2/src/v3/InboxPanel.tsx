@@ -44,7 +44,7 @@ export function InboxPanel({ inbox, onPersist, onClose }: { inbox: Item[]; onPer
       <div className="v3g-body">
         <label className="v3g-field-label" htmlFor={`${id}-new`}>Capture a thought</label>
         <div className="v3i-compose">
-          <input id={`${id}-new`} ref={field} className="v3c-field v3g-input" value={draft} placeholder="What's on your mind?" autoComplete="off"
+          <input id={`${id}-new`} ref={field} className="v3c-field v3g-input" value={draft} placeholder="Type it here" autoComplete="off"
             onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') add(); }} />
           {/* Always there: with nothing typed it brings you back to the field. */}
           <button type="button" className="v3c-btn is-primary" onClick={() => (draft.trim() ? add() : field.current?.focus())}>Add</button>

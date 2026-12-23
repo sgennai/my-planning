@@ -73,8 +73,8 @@
 .v3g-row > .v3g-swatch { grid-column: 1; }
 .v3g-row:not(:has(.v3g-swatch)) { grid-template-columns: minmax(0, 1fr) auto auto; }
 .v3g-row:not(:has(.v3g-swatch)) > .v3g-row-label { grid-column: 1; }
-.v3g-row-label { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
-.v3g-row-value { color: var(--v3c-ink-3); font-size: calc(14.5 * var(--v3c-px)); text-align: right; overflow-wrap: anywhere; }
+.v3g-row-label { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 600; overflow-wrap: break-word; }
+.v3g-row-value { color: var(--v3c-ink-3); font-size: calc(14.5 * var(--v3c-px)); text-align: right; overflow-wrap: break-word; }
 .v3g-row-value.is-ok { color: var(--v3c-saved); font-weight: 600; }
 .v3g-row-value.is-warn { color: var(--v3c-warn); font-weight: 600; }
 .v3g-chev { color: var(--v3c-ink-3); font-size: 1.4em; line-height: 1; }
@@ -171,3 +171,14 @@
 .v3i-text small { font-size: calc(13 * var(--v3c-px)); color: var(--v3c-ink-3); }
 .v3i-del { flex: none; min-height: 44px; padding: 0 10px; border: 0; border-radius: 10px; background: none; color: var(--v3c-ink-3); font-size: calc(14 * var(--v3c-px)) !important; font-weight: 600 !important; }
 .v3i-confirm { width: 100%; padding: 8px 10px; }
+
+/* A narrow phone (320 to 400 px): the state under the name, so a name is never cut inside a word. */
+@media (max-width: 400px) {
+  .v3g-row { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 2px; }
+  .v3g-row:not(:has(.v3g-swatch)) { grid-template-columns: minmax(0, 1fr) auto; }
+  .v3g-row > .v3g-row-value { grid-row: 2; grid-column: 2; text-align: left; }
+  .v3g-row:not(:has(.v3g-swatch)) > .v3g-row-value { grid-column: 1; }
+  .v3g-row > .v3g-chev { grid-row: 1 / span 2; grid-column: 3; }
+  .v3g-row:not(:has(.v3g-swatch)) > .v3g-chev { grid-column: 2; }
+  .v3g-row > .v3g-swatch { grid-row: 1 / span 2; }
+}

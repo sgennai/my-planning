@@ -303,7 +303,8 @@ try {
     await browser.close();
   }
 } catch (e) {
-  check(`ran to its end (${e.message.split('\n')[0]})`, false);
+  check(`ran to its end (${e.message.split('\n')[0]})`, false, e.message.split('\n').slice(0, 6).join(' | '));
+  for (const [i, b] of browsers.entries()) for (const c of b.contexts()) for (const [j, p] of c.pages().entries()) await p.screenshot({ path: join(out, `agenda-failure-${i}-${j}.png`) }).catch(() => {});
 }
 for (const b of browsers) await b.close().catch(() => {});
 await server?.stop();
