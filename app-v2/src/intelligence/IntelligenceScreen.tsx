@@ -211,6 +211,8 @@ interface Props {
 export interface TodayListApi {
   states: ReturnType<typeof useFeeds>['states']; reading: ReturnType<typeof readingIndex>; refreshing: boolean; today: string; now: number;
   onOpen: (e: Edition) => void; onToggleRead: (e: Edition) => void; onHistory: (feedId: FeedId) => void; onRetry: () => void;
+  /** The feeds' publishing and Drive status (the sheet the reading queue opened). */
+  onStatus: () => void;
 }
 
 export function IntelligenceScreen({ data, onPersist, onOpenArticle, request = null, TodayList, todayListProps }: Props) {
@@ -775,7 +777,7 @@ export function IntelligenceScreen({ data, onPersist, onOpenArticle, request = n
     )
     : v3List
     ? TodayList && <TodayList {...todayListProps} states={states} reading={reading} refreshing={refreshing} today={today} now={now}
-        onOpen={e => openEdition(e)} onToggleRead={markRead} onHistory={id => switchView(id)} onRetry={refresh} />
+        onOpen={e => openEdition(e)} onToggleRead={markRead} onHistory={id => switchView(id)} onRetry={refresh} onStatus={() => setStatusSheet(FEEDS.map(f => f.id))} />
     : view === 'today'
     ? (
       <TodayView

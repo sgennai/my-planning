@@ -64,8 +64,10 @@ async function readable(label, locator, expected, { large = false } = {}) {
   }
 }
 
+const browsers = [];
 async function context(engine, opts, theme) {
   const browser = await engine.launch();
+  browsers.push(browser);
   const { context: ctx, outside } = await isolatedContext(browser, { ...opts, colorScheme: theme });
   const page = await ctx.newPage();
   page.on('dialog', d => d.accept());
@@ -121,7 +123,7 @@ try {
       await page.getByRole('dialog').getByRole('button', { name: /^Categories/ }).click();
       const cats = page.getByRole('dialog').locator('.v3g-cats .v3g-row-label');
       for (let i = 0; i < await cats.count(); i++) await readable(`${tag} · category ${i + 1}`, cats.nth(i), (await cats.nth(i).innerText()).replace(/\s+/g, ' ').trim());
-      await page.locator('.v3c-back').click();
+      await page.locator('.v3c-panel-back').click();
       await page.getByRole('dialog').getByRole('button', { name: /^Sync and backup/ }).click();
       await readable(`${tag} · Download a backup`, page.getByRole('button', { name: 'Download a backup (JSON)' }), 'Download a backup (JSON)');
       await readable(`${tag} · Restore from a backup`, page.getByRole('button', { name: 'Restore from a backup…' }), 'Restore from a backup…');
@@ -132,6 +134,43 @@ try {
       if (await wide(page)) {
         const s = page.locator('.v3s-account-text small');
         await readable(`${tag} · sync status`, s, (await s.innerText()).trim());
+      }
+
+      // A panel keeps the page as it was: the focus goes back to what opened it, the page's place is kept, and a
+      // click on the dimmed page behind closes the panel without reaching what lies under it.
+      if (name === 'Mac' && theme === 'light') {
+        await section(page, 'Today');
+        await page.locator('.v3s-main').evaluate(m => m.scrollTo(0, 260));
+        const add = page.getByRole('button', { name: 'Add to the Inbox' });
+        await add.focus();
+        await add.press('Enter');
+        await page.getByRole('dialog', { name: 'Inbox' }).waitFor();
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(400);
+        check(`${tag} · Esc closes the panel and the focus goes back to its button`, await page.getByRole('dialog', { name: 'Inbox' }).count() === 0 && await add.evaluate(b => b === document.activeElement));
+        check(`${tag} · the page stays where it was`, Math.abs(await page.locator('.v3s-main').evaluate(m => m.scrollTop) - 260) <= 2);
+        await page.locator('.v3s-main').evaluate(m => m.scrollTo(0, 0));
+        const lesson = await page.getByRole('button', { name: /Prepare lesson/ }).boundingBox();
+        await add.click();
+        await page.getByRole('dialog', { name: 'Inbox' }).waitFor();
+        const panelBox = await page.locator('.v3c-panel').boundingBox();
+        const outsidePanel = lesson && !(lesson.x + lesson.width / 2 > panelBox.x && lesson.x + lesson.width / 2 < panelBox.x + panelBox.width && lesson.y + lesson.height / 2 > panelBox.y && lesson.y + lesson.height / 2 < panelBox.y + panelBox.height);
+        if (outsidePanel) {
+          await page.mouse.click(lesson.x + lesson.width / 2, lesson.y + lesson.height / 2);
+          await page.waitForTimeout(600);
+          check(`${tag} · a click on the page behind closes the panel and opens nothing under it`, await page.getByRole('dialog', { name: 'Inbox' }).count() === 0 && await page.getByRole('dialog').count() === 0);
+        } else {
+          await page.keyboard.press('Escape');
+          check(`${tag} · (the page's button lies under the panel: the click-through test needs another spot)`, false);
+        }
+        // Tab stays inside a panel.
+        await add.click();
+        await page.getByRole('dialog', { name: 'Inbox' }).waitFor();
+        let inside = true;
+        for (let i = 0; i < 8; i++) { await page.keyboard.press('Tab'); inside &&= await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]')); }
+        check(`${tag} · Tab stays inside the panel`, inside);
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(300);
       }
 
       // The Inbox: opaque, a 16 px field.
@@ -181,5 +220,6 @@ try {
 } catch (e) {
   check(`ran to its end (${e.message.split('\n')[0]})`, false);
 }
+for (const b of browsers) await b.close().catch(() => {});
 await server.stop();
 done({});

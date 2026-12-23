@@ -26,6 +26,7 @@ export interface BriefingsListProps {
   /** A feed's past editions (its view, the history beside the reader). */
   onHistory: (feedId: FeedId) => void;
   onRetry: () => void;
+  onStatus: () => void;
   habit?: { due: boolean; onTick: () => void } | null;
   /** Back to the Library, where there is no sidebar. */
   onBack?: (() => void) | null;
@@ -33,7 +34,7 @@ export interface BriefingsListProps {
 
 const longDay = (day: DayKey) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 
-export default function BriefingsList({ states, reading, refreshing, today, now, onOpen, onToggleRead, onHistory, onRetry, habit, onBack }: BriefingsListProps) {
+export default function BriefingsList({ states, reading, refreshing, today, now, onOpen, onToggleRead, onHistory, onRetry, onStatus, habit, onBack }: BriefingsListProps) {
   const rows = useMemo(() => briefingRows(states, reading, today, now), [states, reading, today, now]);
   const due = rows.filter(r => r.due);
   const later = rows.filter(r => !r.due);
@@ -103,6 +104,7 @@ export default function BriefingsList({ states, reading, refreshing, today, now,
         </section>
       )}
       <p className="v3b-checked">{checkedLine(states, refreshing)}{off && <> · <button type="button" className="v3-link" onClick={onRetry}>Try again</button></>}</p>
+      <button type="button" className="v3-link" onClick={onStatus}>Feed status: runs and Drive checks</button>
     </div>
   );
 }

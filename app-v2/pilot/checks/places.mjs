@@ -316,6 +316,49 @@ async function layout(screen) {
       await toBottom(); await page.waitForTimeout(400);
       await measure('Library, scrolled to the end', [['.v3l-family', 'last family', 'last']]);
     }
+    // V3.1's places: This week's header, Briefings, and the panels (Settings, the Inbox, the weekly review).
+    await section(page, 'Plan');
+    await page.waitForTimeout(800);
+    await contrast('This week');
+    await measure('This week', [['.plan-weather-setup', 'weather'], ...(await wide(page) ? [] : [['.plan-back', 'back']])]);
+    await section(page, 'Briefings');
+    await page.locator('.v3b').waitFor();
+    await contrast('Briefings');
+    await measure('Briefings', [['.v3b-actions .v3-btn.is-primary', 'open edition'], ['.v3b-actions .v3-btn:not(.is-primary)', 'mark as read']]);
+    const openMenu = async item => {
+      if (await wide(page)) await page.locator('.v3s-account').click();
+      else { await section(page, 'Today'); await page.getByRole('button', { name: /^Menu/ }).click(); }
+      await page.getByRole('menuitem', { name: item }).click();
+      await page.getByRole('dialog').first().waitFor();
+    };
+    const panel = async (where, targets, fields = []) => {
+      const before = issues.length;
+      for (const t of [...targets.map(([selector, id, which]) => ({ selector, id, which })), ...fields.map(([selector, id]) => ({ selector, id, champ: true }))]) {
+        if (!(await mark(t.selector, t.id, t.which))) { issues.push(`${where}: ${t.id} / not found`); continue; }
+        await page.evaluate(() => document.activeElement?.blur?.());
+        await page.evaluate(() => document.querySelector('[data-qa]')?.scrollIntoView({ block: 'nearest' }));
+        await page.waitForTimeout(120);
+        try { await kit.verifier(page, { cibles: [{ id: t.id, selector: '[data-qa]', champ: !!t.champ }] }); } catch (e) { issues.push(`${where}: ${e.message.replace(/\n/g, '; ')}`); }
+        await page.evaluate(() => document.querySelectorAll('[data-qa]').forEach(el => el.removeAttribute('data-qa')));
+      }
+      return issues.length === before;
+    };
+    await openMenu('Settings');
+    await panel('Settings', [['.v3g-row', 'first row'], ['.v3g-row', 'last row', 'last'], ['.v3g-foot .v3c-btn', 'done'], ['.v3c-close', 'close']]);
+    await page.getByRole('dialog').getByRole('button', { name: /^Personal/ }).click();
+    await panel('Settings, Personal', [['.v3c-panel-back', 'back'], ['.v3g-actions .v3c-btn.is-primary', 'save']], [['.v3g-input', 'address field']]);
+    await page.locator('.v3c-panel-back').click();
+    await page.getByRole('dialog').getByRole('button', { name: /^Sync and backup/ }).click();
+    await panel('Settings, Sync and backup', [['.v3g-actions.is-stacked .v3c-btn', 'download'], ['.v3g-actions.is-stacked .v3c-btn', 'restore', 'last']]);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+    await section(page, 'Today');
+    await page.getByRole('button', { name: 'Add to the Inbox' }).click();
+    await page.getByRole('dialog', { name: 'Inbox' }).waitFor();
+    await panel('Inbox', [['.v3i-compose .v3c-btn', 'add'], ['.v3c-close', 'close']], [['.v3i-compose input', 'capture field']]);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+    await openMenu('Weekly review');
+    await panel('Weekly review', [['.reset-exit', 'exit'], ['.reset-phase-tab', 'first phase'], ['.reset-phase-tab', 'last phase', 'last'], ['.reset-scale-btn', 'note 1'], ['.reset-scale-btn', 'note 10', 'last']], [['.reset-input', 'first field']]);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(300);
     await page.screenshot({ path: join(out, 'look', `places-${screen.id}.png`) }).catch(() => {});
   } catch (e) {
     issues.push(`ran to its end: ${e.message.split('\n')[0]}`);
@@ -327,7 +370,12 @@ async function layout(screen) {
 await functional('mac', chromium, { viewport: { width: 1440, height: 900 } });
 await functional('iphone', webkit, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
 // Beside the kit's ten: a Mac at 200 % zoom (half the CSS pixels), with reduced motion, in both themes.
-const extra = ['light', 'dark'].map(theme => ({ id: `mac-200%-reduced-motion-${theme}`, viewport: { width: 720, height: 450 }, moteur: 'chromium', theme, tactile: false, reducedMotion: true }));
+const extra = ['light', 'dark'].flatMap(theme => [
+  { id: `mac-200%-reduced-motion-${theme}`, viewport: { width: 720, height: 450 }, moteur: 'chromium', theme, tactile: false, reducedMotion: true },
+  // V3.1: the narrowest phone, and an iPad sharing its screen (Split View, two thirds).
+  { id: `w320-${theme}`, viewport: { width: 320, height: 640 }, moteur: 'webkit', theme, tactile: true },
+  { id: `ipad-split-${theme}`, viewport: { width: 507, height: 1080 }, moteur: 'webkit', theme, tactile: true },
+]);
 if (kit) for (const screen of [...kit.ecrans, ...extra]) await layout(screen);
 else check('the kit\'s screens (KIT_QA not set: layout measures not run)', false);
 await server.stop();

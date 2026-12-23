@@ -26,7 +26,8 @@ const seedFile = join(out, 'calendars-seed.json');
 writeFileSync(seedFile, JSON.stringify(seed));
 process.env.PILOT_SEED_FILE = seedFile;
 
-const KNOWN = new Set(['fonts.googleapis.com', 'fonts.gstatic.com', 'accounts.google.com']);
+// The app's known asks, refused here: Google's fonts and sign-in script, and the forecast once a place is set.
+const KNOWN = new Set(['fonts.googleapis.com', 'fonts.gstatic.com', 'accounts.google.com', 'api.open-meteo.com']);
 const ADDRESS = 'https://calendar.example/personal.ics';
 const ADDRESS_2 = 'https://calendar.example/personal-second.ics';
 const server = await startServer({ port: PORT, dist: process.env.CAL_DIST || 'candidate', now: TUESDAY });
@@ -143,7 +144,9 @@ try {
   await dlg.getByRole('button', { name: 'Remove from My Planning' }).click();
   await dlg.getByRole('button', { name: 'Remove calendar' }).click();
   await A.page.waitForTimeout(600);
-  check('removed: Not set up, the record gone from this device', /Not set up/.test(await dlg.innerText()) && !(await readDb(A.page)).content?.some(r => r.id === 'cal:personal'));
+  const afterRemove = { text: await dlg.innerText(), rec: (await readDb(A.page)).content?.find(r => r.id === 'cal:personal') ?? null };
+  // Removed on this device: no live record (a removal is kept as a mark for the sync to carry, as every removal is).
+  check('removed: Not set up, no live record on this device', /Not set up/.test(afterRemove.text) && (!afterRemove.rec || afterRemove.rec._deleted || afterRemove.rec.deleted), { text: afterRemove.text.slice(0, 200), rec: afterRemove.rec });
   await closeSettings(A.page);
   const reads = (await proxy()).ics.filter(f => f === 'personal').length;
   await A.page.reload(); await A.page.getByRole('navigation', { name: 'Sections' }).first().waitFor(); await A.page.waitForTimeout(2500);
@@ -187,7 +190,7 @@ try {
   const storage = await dlg.innerText();
   check('Sync and backup: on this device first, sync on, a backup is a file you keep; never "exclusively on this device"',
     /saved in this browser first/.test(storage) && /other devices/.test(storage) && /Download a backup/.test(storage) && /Restore from a backup/.test(storage) && !/exclusively on this device/.test(storage), storage);
-  await dlg.locator('.v3c-back').click();
+  await dlg.locator('.v3c-panel-back').click();
   await dlg.getByRole('button', { name: /^Advanced settings/ }).click();
   await dlg.getByRole('button', { name: 'Open all settings' }).click();
   const legacy = A.page.getByRole('dialog', { name: 'Settings' });

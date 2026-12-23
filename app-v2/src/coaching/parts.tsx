@@ -125,7 +125,7 @@ export function Panel({ eyebrow, title, onClose, children, label, focusKey, back
       <div className={`v3c-panel${className ? ` ${className}` : ''}`} role="dialog" aria-modal="true" aria-labelledby={label ? undefined : titleId} aria-label={label} ref={box} onKeyDown={onKeyDown}>
         <div className="v3c-panel-head">
           {back
-            ? <button type="button" className="v3c-back" onClick={back.onBack}><span aria-hidden>‹</span>{back.label}</button>
+            ? <button type="button" className="v3c-panel-back" onClick={back.onBack}><span aria-hidden>‹</span>{back.label}</button>
             : <p className="v3c-eyebrow">{eyebrow}</p>}
           <button type="button" className="v3c-close" onClick={onClose} aria-label="Close"><IconX /></button>
         </div>

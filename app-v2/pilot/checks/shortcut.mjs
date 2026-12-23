@@ -43,6 +43,13 @@ try {
     await bar.getByRole('button', { name: 'ChatGPT drill' }).isVisible() && await bar.getByRole('button', { name: 'View takeaway' }).isVisible()
     && await page.getByRole('heading', { name: EDITION }).isVisible());
   const scrollBefore = await page.evaluate(() => document.querySelector('.intel-reader')?.scrollTop ?? window.scrollY);
+  // Where you were: the question you kept, where it stands on the screen. (V3.1: the kept panel sits under that
+  // question, in the text; when it goes the page reflows, so the scroll offset alone no longer says the place.)
+  const placeOf = () => page.evaluate(() => {
+    const q = [...document.querySelectorAll('.memo-question')].find(x => /question for a cfo/i.test(x.textContent || ''));
+    return q ? Math.round(q.getBoundingClientRect().top) : null;
+  });
+  const placeBefore = await placeOf();
   const kit0 = kitOf(await readDb(page));
 
   await bar.getByRole('button', { name: 'ChatGPT drill' }).click();
@@ -99,9 +106,10 @@ try {
   const c1 = recordsOf(s1).corrections;
   check('a double click keeps one correction, with its retest date and Interview Prep link',
     c1.length === 1 && c1[0].retestOn === '2027-01-08' && c1[0].interview?.id === 'pq-pilot-scale' && c1[0].role === 'challenge', c1);
+  const placeAfter = await placeOf();
   check('the drill closes back to the reader, where you were',
-    await page.getByRole('heading', { name: EDITION }).isVisible()
-    && Math.abs((await page.evaluate(() => document.querySelector('.intel-reader')?.scrollTop ?? window.scrollY)) - scrollBefore) < 80);
+    await page.getByRole('heading', { name: EDITION }).isVisible() && placeBefore !== null && placeAfter !== null && Math.abs(placeAfter - placeBefore) < 80,
+    { placeBefore, placeAfter, scrollBefore });
   check('the second click of the double click did nothing behind the panel', await page.getByText('Your executive notebook.').count() === 0);
   const fullCount = count(full);
   check(`the shortcut saves at least Takeaways and Use in conversation (${fullCount.taps} taps against 13)`, fullCount.taps <= 11 && fullCount.choices === 3 && fullCount.typing === 1, fullCount);

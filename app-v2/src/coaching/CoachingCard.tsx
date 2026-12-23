@@ -20,6 +20,7 @@ import { drillMessage, wordsForDrill } from './prompt';
 import { DrillPanel } from './DrillPanel';
 import { InterviewConsult } from './InterviewConsult';
 import { IconDrill, IconSource, SourceMark } from './parts';
+import { holdSpot } from './hold-spot';
 import { IconPencil } from '../ui/icons';
 
 export interface CoachingContext {
@@ -263,7 +264,7 @@ export function CoachingCard({ item, kit, saved, ctx, headId, onRole, onKit, onB
                       <div key={h.revId} className="v3c-version">
                         <p className="v3c-correction-text">{h.correction}</p>
                         <p className="v3c-meta">Saved {dayText(h.day)}, {new Date(h.savedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' })}</p>
-                        <button type="button" className="v3c-btn" onClick={() => keepVersion(a, h)}>Keep this version</button>
+                        <button type="button" className="v3c-btn" onClick={e => { holdSpot(e); keepVersion(a, h); }}>Keep this version</button>
                       </div>
                     ))}
                   </div>

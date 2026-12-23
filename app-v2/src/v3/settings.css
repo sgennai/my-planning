@@ -40,13 +40,13 @@
 }
 
 /* The way back: "‹ Settings", where the eyebrow is on the drill's panel. */
-.v3c-back {
+.v3c-panel-back {
   display: inline-flex; align-items: center; gap: 4px;
   min-height: 44px; margin-left: -8px; padding: 0 10px 0 6px;
   border: 0; border-radius: 10px; background: none;
   color: var(--v3c-accent); font-size: calc(16 * var(--v3c-px)) !important; font-weight: 600 !important;
 }
-.v3c-back span { font-size: 1.5em; line-height: 1; margin-top: -2px; }
+.v3c-panel-back span { font-size: 1.5em; line-height: 1; margin-top: -2px; }
 
 /* Groups and rows. */
 .v3g-group { margin-top: 18px; }

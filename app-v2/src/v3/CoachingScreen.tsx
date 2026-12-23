@@ -6,6 +6,7 @@
 // kit, Interview Prep, a lesson or a habit.
 import { useMemo, useState } from 'react';
 import { LessonPanel } from '../coaching/LessonPanel';
+import { holdSpot } from '../coaching/hold-spot';
 import {
   attemptsOf, correctionsIn, historyOf, interviewOptions, findOption, longDay, revise, withCorrection, withoutAttempt, refLabel, keepHead,
   type Attempt, type CorrectionRecord,
@@ -137,7 +138,7 @@ function CorrectionCard({ attempt, records, item, optionLabel, today, onOpenTake
             <div key={h.revId} className="v3co-version">
               <p className="v3co-text">{h.correction}</p>
               <p className="v3co-meta">Saved {dayText(h.day)}, {new Date(h.savedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' })}</p>
-              <button type="button" className="v3-btn" disabled={!!chosen} onClick={() => { if (chosen) return; setChosen(h.revId); onKeep(h); }}>Keep this version</button>
+              <button type="button" className="v3-btn" disabled={!!chosen} onClick={e => { if (chosen) return; holdSpot(e); setChosen(h.revId); onKeep(h); }}>Keep this version</button>
             </div>
           ))}
         </div>

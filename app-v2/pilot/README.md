@@ -37,8 +37,14 @@ PLAYWRIGHT_CORE=<a playwright-core 1.60.0 folder> KIT_QA=<the V3 kit's qa/contro
 WRANGLER=<wrangler 4.x> PLAYWRIGHT_CORE=… node pilot/checks/integrity.mjs   # REL-12, REL-02, REL-11, real Worker
 WRANGLER=<wrangler 4.x> PLAYWRIGHT_CORE=… node pilot/checks/reconcile.mjs   # the weekly reconciliation, real Worker
 PLAYWRIGHT_CORE=… node pilot/checks/deliver.mjs                              # the candidate: install, offline, upgrade, rollback
+PLAYWRIGHT_CORE=… node pilot/checks/calendars.mjs                            # V3.1: Personal set up, edited, hidden, removed
+PLAYWRIGHT_CORE=… KIT_V31=<the V3.1 kit's qa/verifier.mjs> node pilot/checks/legibility.mjs   # V3.1: labels whole, contrast
 npx vitest run
 ```
+
+V3.1 adds `agenda` to `run-all` (the same day in every view, held to the V3.1 kit's `verifierAgenda`, with
+`KIT_V31` set), `calendars` and `legibility`. `deliver` also upgrades from the published V3 and goes back to it
+when `pilot/.out/dist-base-f36ea18` holds that build (`node pilot/build.mjs candidate` on f36ea18, copied).
 
 `run-all` rebuilds the bench variants and runs: flag-off, days, journey (the path through Takeaways), shortcut
 (the reader's ChatGPT drill, then Coaching), places (Today, This week, Settings, the Library, Podcasts, Career,

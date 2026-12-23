@@ -7,7 +7,7 @@
 //   - an upgrade from the production build (9529bc6) with its cache: data kept, V3 after the update;
 //   - a rollback to the production build: data kept, V3's records kept on the device and the server;
 //   - V3 off by configuration (VITE_V3=false): the app as before, no V3 record written.
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium, isolatedContext, pilot, readDb, startServer, tally, waitFor } from './lib.mjs';
 import { TUESDAY, keep, openApp, recordsOf, section, toIntelligence, toTakeaways } from './app.mjs';
@@ -148,6 +148,70 @@ try {
   check('rollback: and on the server, after the old build has synced', v3Ids.every(id => (s.stores.content || []).some(r => r.id === id && !(r._deleted || r.deleted))));
   check('rollback: nothing left this computer but the known asks', outsideHosts(up.outside).every(h => KNOWN.has(h) || h === 'podcast.example'), outsideHosts(up.outside));
   await up.context.close();
+
+  // ── V3.1: upgrade from the published V3 (f36ea18), new writes, back to it ─
+  if (existsSync(dist('base-f36ea18'))) {
+    await server.reset();
+    await server.useDist('base-f36ea18');
+    const v = await isolatedContext(browser, { viewport: { width: 1440, height: 900 } });
+    const p4 = await v.context.newPage();
+    const errs = [];
+    p4.on('pageerror', e => errs.push(e.message));
+    await openApp(p4, server.base, TUESDAY);
+    await p4.waitForTimeout(3000);
+    await p4.reload();
+    await p4.getByRole('navigation', { name: 'Sections' }).first().waitFor();
+    check('V3.1 upgrade: the published V3 runs first, its service worker in control', await p4.locator('.v3s').count() === 1 && await p4.locator('.v3g').count() === 0 && await p4.evaluate(() => !!navigator.serviceWorker.controller));
+    // A V3 write first: a tick in Today.
+    await p4.getByRole('button', { name: /Tap to tick\.$/ }).first().click();
+    await p4.waitForTimeout(1500);
+    const v3Before = await readDb(p4);
+    await server.useDist('candidate');
+    await p4.reload(); await p4.waitForTimeout(3000); await p4.reload();
+    await p4.getByRole('navigation', { name: 'Sections' }).first().waitFor();
+    await p4.waitForTimeout(1500);
+    await p4.locator('.v3s-account').click();
+    await p4.getByRole('menuitem', { name: 'Settings' }).click();
+    check('V3.1 upgrade: after the update the candidate runs (its Settings panel)', await p4.locator('.v3g').count() === 1);
+    const v31 = await readDb(p4);
+    check('V3.1 upgrade: every record of the published V3 is still on the device', ['content', 'progressLog', 'practiceItems', 'stories', 'singletons'].every(st => (v3Before[st] || []).every(r => (v31[st] || []).some(x => x.id === r.id))));
+    // V3.1 writes: Personal set up in Settings, a capture in the Inbox.
+    const dlg = p4.getByRole('dialog');
+    await dlg.getByRole('button', { name: /^Personal/ }).click();
+    await dlg.getByLabel('Address (iCal)').fill('https://calendar.example/personal.ics');
+    await dlg.getByRole('button', { name: 'Save address' }).click();
+    await dlg.getByRole('button', { name: 'Done' }).click();
+    await section(p4, 'Today');
+    await p4.getByRole('button', { name: 'Add to the Inbox' }).click();
+    await p4.getByRole('dialog', { name: 'Inbox' }).getByLabel('Capture a thought').fill('Call the bank back');
+    await p4.getByRole('dialog', { name: 'Inbox' }).getByRole('button', { name: 'Add', exact: true }).click();
+    await p4.keyboard.press('Escape');
+    await waitFor(async () => {
+      const st = await server.state();
+      const personal = (st.stores.content || []).some(r => r.id === 'cal:personal' && !(r.deleted || r._deleted));
+      const inbox = (st.stores.singletons || []).find(r => r.id === 'inbox');
+      return (personal && inbox && JSON.stringify(inbox.payload).includes('Call the bank back')) || null;
+    }, { timeout: 20000, what: 'the V3.1 writes to reach the server' });
+    check('V3.1 writes reach the server (Personal, the Inbox)', true);
+    // Back to the published V3: the new writes intact, on the device and the server, after it syncs.
+    await server.useDist('base-f36ea18');
+    await p4.reload(); await p4.waitForTimeout(3000); await p4.reload();
+    await p4.getByRole('navigation', { name: 'Sections' }).first().waitFor();
+    await p4.waitForTimeout(3000);
+    check('back to the published V3: it runs again (no V3.1 panel)', await p4.locator('.v3s').count() === 1);
+    const back31 = await readDb(p4);
+    check('back to the published V3: Personal and the capture still on the device',
+      (back31.content || []).some(r => r.id === 'cal:personal' && !r._deleted) && JSON.stringify(back31.singletons || []).includes('Call the bank back'));
+    await p4.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await p4.waitForTimeout(4000);
+    const st = await server.state();
+    check('back to the published V3: and on the server, after it has synced',
+      (st.stores.content || []).some(r => r.id === 'cal:personal' && !(r.deleted || r._deleted)) && JSON.stringify(st.stores.singletons || []).includes('Call the bank back'));
+    check('V3.1 upgrade and back: no page error', errs.filter(e => !/fonts\.googleapis\.com/.test(e)).length === 0, errs);
+    await v.context.close();
+  } else {
+    check('V3.1 upgrade from the published V3 (dist-base-f36ea18 needed)', false);
+  }
 
   // ── V3 off by configuration ─────────────────────────────────────────────
   await server.reset();
