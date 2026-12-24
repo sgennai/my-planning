@@ -153,10 +153,16 @@
   .v3t-hero-title { margin: 8px 0 4px; font-size: calc(24 * var(--v3-px)); }
   .v3t-hero-sub { margin-bottom: 14px; font-size: calc(15 * var(--v3-px)); }
   /* Routine's card closer, so the next habit shows whole even when its name takes three lines. */
-  .v3t-routine { padding-top: 10px; }
+  .v3t-routine { padding-top: 8px; }
   .v3t-ring { width: 48px; height: 48px; }
   .v3t-week { gap: 6px; margin: 8px 0 2px; }
   .v3t-habit.is-lead { margin-top: 4px; }
   .v3t-week li { gap: 2px; }
   .v3t-week-bar { height: 16px; border-radius: 5px; }
+}
+
+/* Sideways on a phone wide enough for two columns: the two even, so the next habit keeps room for its name
+   inside the safe areas (V3.1.1). */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 761px) {
+  .v3t-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }

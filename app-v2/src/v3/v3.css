@@ -47,6 +47,9 @@
 /* ── Layout ─────────────────────────────────────────────────────────────── */
 .v3s-body { flex: 1; min-width: 0; display: flex; flex-direction: column; height: 100dvh; }
 .v3s .v3s-main { flex: 1; height: auto; min-height: 0; }
+/* V3.1.1: the sides' safe areas stay clear (an iPhone held sideways: 47 px each side on a 13 Pro, under which sit
+   the notch and the rounded corners; 0 elsewhere). The reader, on the whole screen, keeps its own. */
+.v3s:not(.is-bare) .v3s-main { box-sizing: border-box; padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
 .v3s.is-bare .v3s-main { height: 100dvh; }
 
 /* ── The sidebar ───────────────────────────────────────────────────────── */
@@ -105,7 +108,8 @@
   /* The design board's floating pill, still its own row: the page never runs under it. */
   flex: none; align-self: center;
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px;
-  width: min(450px, calc(100% - 28px)); box-sizing: border-box;
+  /* Inside the sides' safe areas too (V3.1.1). */
+  width: min(450px, calc(100% - 28px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))); box-sizing: border-box;
   margin: 8px auto calc(10px + env(safe-area-inset-bottom));
   padding: 5px;
   background: var(--v3-glass);
@@ -245,7 +249,7 @@
   .v3s { --v3-bottom-h: calc(80px + env(safe-area-inset-bottom)); --v3-side-w: 0px; }
 }
 @media (max-width: 1000px) and (orientation: landscape) and (max-height: 520px) {
-  .v3s { --v3-bottom-h: calc(74px + env(safe-area-inset-bottom)); }
+  .v3s { --v3-bottom-h: calc(64px + env(safe-area-inset-bottom)); }
 }
 .v3s.is-bare { --v3-bottom-h: 0px; --v3-side-w: 0px; }
 .v3s .intel-note { left: calc(50% + var(--v3-side-w) / 2); bottom: calc(max(var(--v3-bottom-h), env(safe-area-inset-bottom)) + 16px); }
@@ -289,11 +293,15 @@
    844 x 390 leaves 316 px above the bottom bar. Pages start higher with a compact header, so Today shows its
    focus's button and the next habit, This week its events, Briefings its first edition, on opening. */
 @media (orientation: landscape) and (max-height: 520px) {
-  .v3p { padding-top: 12px; }
-  .v3p-head { margin-bottom: 14px; }
+  .v3p { padding-top: 8px; }
+  .v3p-head { margin-bottom: 10px; }
   .v3p-title { font-size: calc(24 * var(--v3-px)); }
   .v3p-sub { margin-top: 2px; font-size: calc(14 * var(--v3-px)); }
   .v3p-back { margin: -8px 0 0 -4px; }
+  /* The bar nearer the bottom edge (the home indicator's safe area stays under it): the page gets the height. */
+  .v3s-bottom { margin: 4px auto calc(4px + env(safe-area-inset-bottom)); }
+  /* Week and Day: the page scrolls too, so a grid taller than the screen leaves (200 % zoom) is reached whole. */
+  .v3s .shell-main.grid-view-lock { overflow-y: auto; }
 
   /* This week: back, title and date on one row, the controls closer; Timeline stays a list. */
   .v3s .plan-screen { padding: 4px 16px 0; }
