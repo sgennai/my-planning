@@ -36,3 +36,21 @@
   .v3b-card { padding: 12px 14px 4px; }
   .v3b-actions .v3-btn { flex: 1 1 120px; }
 }
+
+/* A phone held sideways (V3.1.1): the bar's top margin smaller, Library's way back beside the title, the first
+   edition and its Open edition on the first screen. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .v3s .intel--v3list .intel-nav { padding-top: 4px; }
+  .v3s .intel--v3list .intel-list { padding-top: 8px; }
+  .v3b { padding-top: 2px; }
+  .v3b-head:has(> .v3p-back) { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; align-items: center; }
+  .v3b-head > .v3p-back { grid-row: 1; margin: 0 0 0 -4px; }
+  .v3b-head > :not(.v3p-back) { grid-column: 2; }
+  .v3b-head .v3p-title { font-size: calc(24 * var(--v3-px)); }
+  .v3b-head .v3p-sub { margin-top: 0; }
+  .v3b-group { margin: 10px 0 6px; }
+  .v3b-card { padding: 10px 16px 4px; }
+  .v3b-card-head .v3c-mark { width: 28px; height: 28px; }
+  .v3b-title { margin-top: 6px; }
+  .v3b-actions { margin-top: 6px; }
+}

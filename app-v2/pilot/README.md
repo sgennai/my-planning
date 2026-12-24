@@ -39,12 +39,20 @@ WRANGLER=<wrangler 4.x> PLAYWRIGHT_CORE=… node pilot/checks/reconcile.mjs   # 
 PLAYWRIGHT_CORE=… node pilot/checks/deliver.mjs                              # the candidate: install, offline, upgrade, rollback
 PLAYWRIGHT_CORE=… node pilot/checks/calendars.mjs                            # V3.1: Personal set up, edited, hidden, removed
 PLAYWRIGHT_CORE=… KIT_V31=<the V3.1 kit's qa/verifier.mjs> node pilot/checks/legibility.mjs   # V3.1: labels whole, contrast
+PLAYWRIGHT_CORE=… KIT_V31=… node pilot/checks/library-theme.mjs   # V3.1.1: Articles and Websites as Podcasts, the reader's paper kept
+PLAYWRIGHT_CORE=… KIT_V31=… node pilot/checks/ticks.mjs           # V3.1.1: Today's tick circles 3:1 on every surface
+PLAYWRIGHT_CORE=… KIT_V31=… node pilot/checks/kept-actions.mjs    # V3.1.1: the kept panel's actions inside it at any width
+PLAYWRIGHT_CORE=… node pilot/checks/landscape.mjs                 # V3.1.1: an iPhone held sideways, 844 x 390
 npx vitest run
 ```
 
 V3.1 adds `agenda` to `run-all` (the same day in every view, held to the V3.1 kit's `verifierAgenda`, with
 `KIT_V31` set), `calendars` and `legibility`. `deliver` also upgrades from the published V3 and goes back to it
 when `pilot/.out/dist-base-f36ea18` holds that build (`node pilot/build.mjs candidate` on f36ea18, copied).
+
+V3.1.1 adds `library-theme`, `ticks`, `kept-actions` and `landscape` to `run-all`. `library-theme` and `ticks` also
+read the published V3.1, and `deliver` upgrades from it and goes back to it, from `pilot/.out/dist-base-2195618`
+(`node pilot/build.mjs candidate` on 2195618, copied).
 
 `run-all` rebuilds the bench variants and runs: flag-off, days, journey (the path through Takeaways), shortcut
 (the reader's ChatGPT drill, then Coaching), places (Today, This week, Settings, the Library, Podcasts, Career,

@@ -84,7 +84,7 @@ try {
   // From an article: back to its passage.
   await card.getByRole('button', { name: 'Back to the passage' }).click();
   await page.waitForTimeout(1500);
-  const articles = await page.locator('.ik-title').first().innerText().catch(() => '');
+  const articles = await page.locator('.ik h1').first().innerText().catch(() => '');
   const note = await page.locator('.ik-jump-note').innerText().catch(() => '');
   check('Back to the passage opens Articles at that article, or says it isn\'t on this device', /Articles/.test(articles) && /isn.t in your Intake library on this device/.test(note), { articles, note });
   check('no page error', errors.length === 0, errors);

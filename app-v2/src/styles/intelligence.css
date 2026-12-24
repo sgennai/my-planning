@@ -1236,7 +1236,8 @@ p.intel-review-prompt { margin: var(--sp-4) 0 0; font-size: calc(18 * var(--tpx)
 }
 .intel-kept-text { margin: 0; flex: 1 1 200px; font-size: 15px; line-height: 1.35; }
 .intel-kept-text span { opacity: .8; }
-.intel-kept-actions { display: flex; align-items: center; gap: 8px; }
+/* V3.1.1: the actions wrap rather than run past the panel: side by side when both fit, else stacked. */
+.intel-kept-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
 .intel-kept-btn {
   min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--canvas) 35%, transparent);
   background: transparent; color: var(--canvas) !important; font-size: 15px !important; font-weight: 650;
@@ -1248,9 +1249,14 @@ p.intel-review-prompt { margin: var(--sp-4) 0 0; font-size: calc(18 * var(--tpx)
   .intel-kept { left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 12px); max-width: none; padding: 12px; }
   .intel-kept-text { flex-basis: 100%; padding: 2px 40px 0 6px; }
   .intel-kept-actions { width: 100%; }
-  .intel-kept-btn { flex: 1; white-space: nowrap; padding: 0 12px; }
+  /* Each at its own width first (both on a line when they fit), then the line's width; a word never cut. */
+  .intel-kept-btn { flex: 1 1 auto; max-width: 100%; white-space: normal; overflow-wrap: break-word; padding: 6px 12px; line-height: 1.2; }
   .intel-kept-x { position: absolute; top: 4px; right: 4px; }
 }
+/* V3.1.1: a question's label and its Keep share a line while both fit; else Keep goes under it, to the right,
+   rather than past the card and the screen (it reached 325 px on a 320 px phone). */
+.v3s :is(.memo-question-top, .memo-conversation-top) { flex-wrap: wrap; row-gap: 4px; }
+.v3s :is(.memo-question-top, .memo-conversation-top) > .memo-save { margin-left: auto; }
 /* V3.1: right under the question just kept, in the reading: nothing covers the next question. */
 .intel-kept.is-inline {
   position: relative; inset: auto; z-index: auto; max-width: none; width: 100%;

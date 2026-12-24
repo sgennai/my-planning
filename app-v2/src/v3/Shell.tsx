@@ -141,11 +141,12 @@ export function V3Shell({ route, onRoute, dark, sync, actions, briefingsUnread =
       <main className="shell-main v3s-main" ref={mainRef} onScroll={e => { scrolls.current[shownRoute.current] = e.currentTarget.scrollTop; }}>{children}</main>
     </DockContext.Provider>
   );
-  if (bare) return <div className="v3s is-bare">{main}</div>;
-
+  // V3.1.1: one tree whether bare or not, the page always in the same place: a screen that asks for the whole
+  // screen (the Articles reader) used to move the page to another parent, so React mounted it again, the reader
+  // closed, the shell came back, the reader opened again, and so on.
   return (
-    <div className={`v3s ${wide ? 'is-wide' : 'is-narrow'}`}>
-      {wide && (
+    <div className={`v3s ${bare ? 'is-bare' : wide ? 'is-wide' : 'is-narrow'}`}>
+      {!bare && wide && (
         <aside className="v3s-side" aria-label="My Planning">
           <p className="v3s-brand"><span className="v3s-logo" aria-hidden />My Planning</p>
           <nav aria-label="Sections">
@@ -186,7 +187,7 @@ export function V3Shell({ route, onRoute, dark, sync, actions, briefingsUnread =
       )}
       <div className="v3s-body">
         {main}
-        {!wide && (
+        {!bare && !wide && (
           <nav className="v3s-bottom" aria-label="Sections">
             {TABS.map(({ tab: t, route: r, label, Icon }) => (
               // This week and the Routine dashboard are Today's places, not Today: the tab says where they belong

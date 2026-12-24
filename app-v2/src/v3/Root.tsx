@@ -124,7 +124,7 @@ export default function V3Root({ data, persist, theme, onToggleTheme, onSignOut,
       );
       break;
     case 'articles': case 'websites':
-      page = <IntakeScreen key={route} data={data} onPersist={persist} open={route === 'articles' ? article : null} onOpened={() => setArticle(null)} fixedPlace={route} />;
+      page = <IntakeScreen key={route} data={data} onPersist={persist} open={route === 'articles' ? article : null} onOpened={() => setArticle(null)} fixedPlace={route} onBack={wide ? null : () => setRoute('library')} />;
       break;
     case 'library':
       page = <LibraryScreen data={data} onRoute={setRoute} />;

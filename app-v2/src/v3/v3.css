@@ -13,6 +13,8 @@
   --v3-accent: #5945ce; --v3-selected: #ebe8fc; --v3-action: #5b46de; --v3-action-hover: #4c37d1;
   --v3-success: #08785a; --v3-amber: #985400; --v3-sky: #2f67b0; --v3-track: #eceaf5;
   --v3-slate: #4b556b; --v3-teal: #0b6e69;
+  /* A habit's tick circle (V3.1.1): opaque, the same in both themes, 3:1 or more on the panel and the selection. */
+  --v3-tick-ring: #797f95;
   --v3-glass: rgba(251, 251, 253, .97);
   --v3-rail-w: clamp(218px, 17vw, 266px);
   --v3-margin: clamp(26px, 3.55vw, 78px);
@@ -259,6 +261,8 @@
 .v3s .plan-screen .plan-back span { font-size: 1.5em; line-height: 1; margin-top: -2px; }
 .v3s .plan-screen .plan-v3-title { margin: 0 0 4px; font-size: calc(30 * var(--v3-px)); font-weight: 700; letter-spacing: -.02em; line-height: 1.1; color: var(--ink); }
 .v3s .plan-screen .plan-weather-setup { min-height: 44px; }
+/* V3.1.1: Timeline, Day and Week reach 44 px (they were 40). */
+.v3s .plan-screen .plan-seg button { min-height: 44px; }
 .v3s .plan-filter-scope {
   margin: 0 0 12px; padding: 10px 12px; border-radius: 10px;
   background: color-mix(in srgb, var(--v3-amber) 12%, transparent); color: var(--ink); font-size: 14px; line-height: 1.45;
@@ -280,3 +284,33 @@
 .v3s .plan-screen .day-header.today .day-header-date { background: var(--v3-action); color: #fff; }
 .v3s .plan-screen .day-header.today .day-header-name { color: var(--v3-accent); }
 .v3s .plan-screen .mini-month-nav-btn { width: 44px; height: 44px; color: var(--v3-secondary); }
+
+/* ── A phone held sideways (V3.1.1) ──────────────────────────────────────
+   844 x 390 leaves 316 px above the bottom bar. Pages start higher with a compact header, so Today shows its
+   focus's button and the next habit, This week its events, Briefings its first edition, on opening. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .v3p { padding-top: 12px; }
+  .v3p-head { margin-bottom: 14px; }
+  .v3p-title { font-size: calc(24 * var(--v3-px)); }
+  .v3p-sub { margin-top: 2px; font-size: calc(14 * var(--v3-px)); }
+  .v3p-back { margin: -8px 0 0 -4px; }
+
+  /* This week: back, title and date on one row, the controls closer; Timeline stays a list. */
+  .v3s .plan-screen { padding: 4px 16px 0; }
+  .v3s .plan-screen .ph { display: flex; align-items: center; gap: 0 10px; margin-bottom: 4px; }
+  .v3s .plan-screen .plan-back { flex: none; margin: 0 0 0 -8px; }
+  .v3s .plan-screen .ph-top { flex: 1; min-width: 0; align-items: center; flex-wrap: nowrap; padding-right: 0; }
+  .v3s .plan-screen .ph-top > div:first-child { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+  .v3s .plan-screen .plan-v3-title { margin: 0; font-size: calc(22 * var(--v3-px)); white-space: nowrap; }
+  .v3s .plan-screen .plan-controls { margin-bottom: 4px; }
+  .v3s .plan-screen .cal-toggles { margin-bottom: 4px; }
+  /* The days' names and dates on one line, kept in sight above the hours as they scroll: the hours get the height. */
+  .v3s .plan-screen .week-grid-header { position: sticky; top: 0; z-index: 4; }
+  .v3s .plan-screen .day-header { flex-direction: row; justify-content: center; gap: 6px; padding: 5px 4px; }
+  /* Week: the hour grid takes the height left, whatever the text size, so it opens on its events. */
+  .v3s .plan-screen:has(.calendar-panel) { display: flex; flex-direction: column; height: 100%; box-sizing: border-box; }
+  .v3s .plan-screen:has(.calendar-panel) > :not(.calendar-panel) { flex: none; }
+  .v3s .plan-screen .calendar-panel { flex: 1 1 0; height: auto; min-height: 140px; }
+  /* Day: its grid as tall as the screen leaves under the header and the controls; the bands follow below it. */
+  .v3s .plan-screen .plan-day-grid { height: calc(100dvh - var(--v3-bottom-h) - 112px); min-height: 140px; }
+}

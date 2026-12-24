@@ -18,6 +18,7 @@ import {
 import { lookUpSite, resolveLogo } from './site-logo';
 import { BentoCard, IcGrid, IcList, IcPlus, IcSearch, IcSort, ListRow, PinnedTile } from './WebsiteParts';
 import { V3 } from '../coaching/flag';
+import { IconChevron } from '../v3/icons';
 import { ArrangeSheet, DetailsSheet, EditSheet } from './WebsiteSheets';
 
 export type ContentChange = (change: (content: unknown[] | undefined) => unknown[]) => void;
@@ -53,7 +54,7 @@ function anchorOf(scroller: HTMLElement | null): { id: string; top: number } | n
   return null;
 }
 
-export function WebsitesLibrary({ content, onChange }: { content: unknown[] | undefined; onChange: ContentChange }) {
+export function WebsitesLibrary({ content, onChange, onBack = null }: { content: unknown[] | undefined; onChange: ContentChange; onBack?: (() => void) | null }) {
   const [prefs, setPrefs] = useState(recallPrefs);
   const [query, setQuery] = useState(session.query);
   const [open, setOpen] = useState<Open>(null);
@@ -174,11 +175,13 @@ export function WebsitesLibrary({ content, onChange }: { content: unknown[] | un
     <>
     <div className="ik-scroll ws-scroll" ref={scroller}>
       <section className="ws" aria-labelledby="ws-title">
-        <div className="ws-top">
+        {/* V3.1.1: Podcasts' and Webinars' header: back to the Library on a narrow screen, the title, a line, the tools. */}
+        {V3 && onBack && <button type="button" className="v3p-back" onClick={onBack}><IconChevron />Library</button>}
+        <div className={V3 ? 'ws-top v3p-head' : 'ws-top'}>
           <div className="ws-top-copy">
-            <div className="ws-eyebrow">{V3 ? 'Library' : 'Intake / Websites'}</div>
-            <h1 id="ws-title">{V3 ? 'Websites' : 'Your essential web.'}</h1>
-            <p className="ws-subtitle">{V3 ? 'The sites you keep, pinned ones first.' : 'The sources you trust, beautifully organized and always within reach.'}</p>
+            {!V3 && <div className="ws-eyebrow">Intake / Websites</div>}
+            <h1 id="ws-title" className={V3 ? 'v3p-title' : undefined}>{V3 ? 'Websites' : 'Your essential web.'}</h1>
+            <p className={V3 ? 'ws-subtitle v3p-sub' : 'ws-subtitle'}>{V3 ? 'The sites you keep, pinned ones first.' : 'The sources you trust, beautifully organized and always within reach.'}</p>
           </div>
           {/* V3.1: with no site yet, one way to add the first (below), and no search with nothing to find. */}
           {(!V3 || sites.length > 0) && <div className="ws-tools">

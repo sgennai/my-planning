@@ -13,7 +13,10 @@ if (!process.argv.includes('--no-build')) {
   }
 }
 // V3.1: agenda (with KIT_V31), calendars, coaching, habit-editor and legibility (KIT_V31) run on the candidate.
-const CHECKS = ['flag-off', 'days', 'journey', 'shortcut', 'places', 'resilience', 'two-browsers', 'devices', 'agenda', 'calendars', 'coaching', 'habit-editor', 'legibility'];
+// V3.1.1: library-theme, ticks and kept-actions (KIT_V31), landscape; library-theme and ticks also read the published
+// V3.1 (pilot/.out/dist-base-2195618, kept from its delivery).
+const CHECKS = ['flag-off', 'days', 'journey', 'shortcut', 'places', 'resilience', 'two-browsers', 'devices', 'agenda', 'calendars', 'coaching', 'habit-editor', 'legibility',
+  'library-theme', 'ticks', 'kept-actions', 'landscape'];
 const summary = [];
 for (const name of CHECKS) {
   // A check that crashes before writing its result counts as failed (never an older result read instead).

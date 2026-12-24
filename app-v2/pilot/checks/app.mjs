@@ -65,6 +65,9 @@ export async function openFirstEdition(page) {
   await page.locator('.v3b-card, .intel-reader, .today-q').first().waitFor();
   const v31 = await page.locator('.v3b').count();
   const today = page.getByRole('button', { name: /Open edition/ }).first();
+  // V3.1.1: the cards show before Drive has answered; the day's editions bring Open edition a moment later, so
+  // it is waited for (deciding on the cards alone sent a check to wait 30 s for an edition that never showed).
+  if (v31) await today.waitFor({ timeout: 10000 }).catch(() => {});
   if (!v31 || await today.count()) { await today.click(); return; }
   await page.locator('.v3b-card', { hasText: 'AI Challenge' }).locator('.v3b-latest').click();
 }

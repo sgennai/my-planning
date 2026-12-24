@@ -22,6 +22,8 @@ import { ArticlesLibrary } from './ArticlesLibrary';
 import { ArticleReader, type Persist } from './ArticleReader';
 import type { JumpTarget } from './ReaderNotes';
 import { WebsitesLibrary, type ContentChange } from './WebsitesLibrary';
+// V3.1.1: Articles and Websites in the app's theme, as Podcasts and Webinars (only under the V3 shell).
+import '../v3/library-intake.css';
 
 interface Props {
   data: AppDataV26;
@@ -31,6 +33,8 @@ interface Props {
   onOpened?: () => void;
   /** V3: the place, chosen in the Library; Intake's own row of places is then left out. */
   fixedPlace?: 'websites' | 'articles';
+  /** V3 on a narrow screen: back to the Library, as Podcasts and Webinars have it (a wide one has the sidebar). */
+  onBack?: (() => void) | null;
 }
 
 // Podcasts and Webinars are not built yet.
@@ -48,7 +52,7 @@ const rememberPlace = (p: Place) => { try { localStorage.setItem(PLACE_KEY, p); 
 
 const session = { openId: null as number | null };
 
-export function IntakeScreen({ data, onPersist, open: asked = null, onOpened, fixedPlace }: Props) {
+export function IntakeScreen({ data, onPersist, open: asked = null, onOpened, fixedPlace, onBack = null }: Props) {
   const scale = useTextScale();
   const { articles, status, refresh, fetchNow, update, signBody } = useArticles();
   const [openId, setOpenId] = useState(session.openId);
@@ -79,17 +83,27 @@ export function IntakeScreen({ data, onPersist, open: asked = null, onOpened, fi
   // The article open is the one found on coming back to Intake.
   useEffect(() => { session.openId = openId; }, [openId]);
 
+  // V3: Articles' header holds Inoreader, kept apart (it opens beside the app), and Sync with Instapaper.
+  const v3Tools = fixedPlace === 'articles' ? (
+    <>
+      <a className="ik-inoreader" href="https://www.inoreader.com/" target="_blank" rel="noopener noreferrer">Inoreader<span aria-hidden> ↗</span><span className="ik-vh"> (opens beside the app)</span></a>
+      <button
+        type="button"
+        className={`v3-icon-btn ik-sync${busy ? ' is-busy' : ''}`}
+        onClick={() => void refresh()}
+        aria-label={busy ? 'Syncing with Instapaper' : 'Sync with Instapaper'}
+        aria-busy={busy}
+      ><IconRefresh /></button>
+    </>
+  ) : null;
+
   return (
     <div className="ik" style={{ '--ik-scale': scale } as CSSProperties}>
       {/* The reader is the whole screen, with its own controls: no places above it. */}
       {/* V3's Websites has nothing for this row (no places, no sync): it is left out. */}
-      {!(place === 'articles' && open) && !(fixedPlace === 'websites') && <div className="ik-nav">
-        {/* In V3 the Library chooses the place: Intake's own row is left out, Inoreader kept apart beside Sync. */}
-        {fixedPlace ? (
-          <p className="ik-fixed-place">
-            {fixedPlace === 'articles' && <a className="ik-inoreader" href="https://www.inoreader.com/" target="_blank" rel="noopener noreferrer">Inoreader<span aria-hidden> ↗</span><span className="ik-vh"> (opens beside the app)</span></a>}
-          </p>
-        ) : <nav className="ik-places" aria-label="Intake">
+      {/* V3.1.1: in V3 the Library chooses the place and the page has Podcasts' header (back, title, tools): no row above it. */}
+      {!(place === 'articles' && open) && !fixedPlace && <div className="ik-nav">
+        <nav className="ik-places" aria-label="Intake">
           {PLACES.map(p => (
             <button
               key={p.id}
@@ -105,7 +119,7 @@ export function IntakeScreen({ data, onPersist, open: asked = null, onOpened, fi
               {!p.live && !p.planned && <span className="ik-vh"> (coming later)</span>}
             </button>
           ))}
-        </nav>}
+        </nav>
         {place === 'articles' && (
           <button
             type="button"
@@ -116,13 +130,13 @@ export function IntakeScreen({ data, onPersist, open: asked = null, onOpened, fi
           ><IconRefresh /></button>
         )}
       </div>}
-      {place === 'websites' && <WebsitesLibrary content={content} onChange={changeContent} />}
+      {place === 'websites' && <WebsitesLibrary content={content} onChange={changeContent} onBack={onBack} />}
       {place === 'articles' && missing && !open && (
         <p className="ik-jump-note" role="status">That article isn’t in your Intake library on this device. Sync with Instapaper, then open it from Takeaways again.</p>
       )}
       {place === 'articles' && (open
         ? <ArticleReader key={open.id} article={open} reading={reading.get(open.id)} content={content} onBack={() => show(null)} onPersist={onPersist} fetchNow={fetchNow} update={update} signBody={signBody} jump={jump?.bookmarkId === open.id ? jump : null} onJumped={() => setJump(null)} />
-        : <ArticlesLibrary articles={articles} status={status} reading={reading} onRetry={() => void refresh()} onOpen={show} />)}
+        : <ArticlesLibrary articles={articles} status={status} reading={reading} onRetry={() => void refresh()} onOpen={show} onBack={onBack} tools={v3Tools} />)}
     </div>
   );
 }

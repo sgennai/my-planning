@@ -5,7 +5,8 @@
 //
 // The global dock tucks away as the list scrolls down and comes back as it scrolls up (ui/dock.ts), on a touch
 // screen; its small search control comes here, to the search field.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { IconChevron } from '../v3/icons';
 import { useDock, useDockMode, type DockMode } from '../ui/dock';
 import { appScrolled, watchScroll } from '../ui/scroll-direction';
 import {
@@ -54,9 +55,13 @@ interface Props {
   reading: ReadonlyMap<number, Reading>;
   onRetry: () => void;
   onOpen: (id: number) => void;
+  /** V3 on a narrow screen: back to the Library. */
+  onBack?: (() => void) | null;
+  /** V3: the header's tools beside the layout (Inoreader, Sync with Instapaper). */
+  tools?: ReactNode;
 }
 
-export function ArticlesLibrary({ articles, status, reading, onRetry, onOpen }: Props) {
+export function ArticlesLibrary({ articles, status, reading, onRetry, onOpen, onBack = null, tools = null }: Props) {
   const [prefs, setPrefs] = useState(recallPrefs);
   const [query, setQuery] = useState(session.query);
   const scroller = useRef<HTMLDivElement>(null);
@@ -99,14 +104,22 @@ export function ArticlesLibrary({ articles, status, reading, onRetry, onOpen }: 
   }, [prefs.mode]);
 
   const toRead = counts.unread + counts.progress;
+  const modes = (
+    <div className="ik-modes" role="group" aria-label="Layout">
+      <button type="button" aria-pressed={prefs.mode === 'list'} onClick={() => set({ mode: 'list' })}>List</button>
+      <button type="button" aria-pressed={prefs.mode === 'bento'} onClick={() => set({ mode: 'bento' })}>Bento</button>
+    </div>
+  );
   return (
     <div className="ik-scroll" ref={scroller}>
       <div className="ik-library">
-        <header className="ik-intro">
+        {/* V3.1.1: Podcasts' and Webinars' header: back to the Library on a narrow screen, the title, a line, the tools. */}
+        {V3 && onBack && <button type="button" className="v3p-back" onClick={onBack}><IconChevron />Library</button>}
+        <header className={V3 ? 'v3p-head ik-head' : 'ik-intro'}>
           <div>
-            <p className="ik-eyebrow">{V3 ? 'Library' : 'Intake · Articles'}</p>
-            <h1 className="ik-title">{V3 ? 'Articles' : 'Reading library'}</h1>
-            <p className="ik-sub">
+            {!V3 && <p className="ik-eyebrow">Intake · Articles</p>}
+            <h1 className={V3 ? 'v3p-title' : 'ik-title'}>{V3 ? 'Articles' : 'Reading library'}</h1>
+            <p className={V3 ? 'v3p-sub' : 'ik-sub'}>
               {articles === null ? 'Opening your library…' : (
                 <>
                   {toRead} to read{counts.archived > 0 && ` · ${counts.archived} archived`}
@@ -115,10 +128,13 @@ export function ArticlesLibrary({ articles, status, reading, onRetry, onOpen }: 
               )}
             </p>
           </div>
-          <div className="ik-modes" role="group" aria-label="Layout">
-            <button type="button" aria-pressed={prefs.mode === 'list'} onClick={() => set({ mode: 'list' })}>List</button>
-            <button type="button" aria-pressed={prefs.mode === 'bento'} onClick={() => set({ mode: 'bento' })}>Bento</button>
-          </div>
+          {V3 ? (
+            <div className="v3p-tools ik-tools">
+              {/* With nothing to lay out, no layout choice. */}
+              {all.length > 0 && modes}
+              {tools}
+            </div>
+          ) : modes}
         </header>
 
         {/* V3.1: the connection's state before the filters; with nothing to filter, no search, no counters at zero. */}

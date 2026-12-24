@@ -1,0 +1,191 @@
+/*
+  V3.1.1: Articles and Websites as Podcasts and Webinars (LibraryItemsScreen): the app's light or dark theme, the V3
+  page (its ground, margins and font, no glows), its header (back to the Library on a narrow screen, the title, a
+  line, the tools) and its pieces: panels with a hairline, V3's fields, buttons and chips. Intake's own tokens are
+  pointed at V3's, so every part follows the theme; Websites' set colours are given V3's here. Only under the V3
+  shell: with V3 off, Intake is as before. The reader (.ikr) is not touched: its paper keeps its own setting.
+*/
+.v3s .ik:not(:has(.ikr)) { background: var(--v3-canvas); }
+.v3s .ik-scroll,
+.v3s .ws-sheet,
+.v3s .ik-jump-note {
+  --ik-ink: var(--v3-text);
+  --ik-ink-2: var(--v3-text);
+  --ik-body: var(--v3-secondary);
+  --ik-coverage: var(--v3-subtle);
+  --ik-muted: var(--v3-subtle);
+  --ik-subtle: var(--v3-subtle);
+  --ik-indigo: var(--v3-action);
+  --ik-indigo-strong: var(--v3-accent);
+  --ik-cyan-strong: var(--v3-teal);
+  --ik-read: var(--v3-success);
+  --ik-glass-panel: var(--v3-panel);
+  --ik-glass-button: var(--v3-panel);
+  --ik-glass-input: var(--v3-panel);
+  --ik-glass-active: var(--v3-selected);
+  --ik-glass-row: var(--v3-panel);
+  --ik-glass-chip: var(--v3-panel);
+  --ik-line-1: var(--v3-line);
+  --ik-line-2: var(--v3-line);
+  --ik-line-4: var(--v3-edge);
+  --ik-shadow-row: none;
+  --ik-tint: linear-gradient(135deg, var(--v3-selected), var(--v3-inset));
+  --ik-font-ui: var(--font-ui, Inter, -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif);
+  --ik-font-display: var(--ik-font-ui);
+  color-scheme: light;
+  color: var(--v3-text);
+  font-family: var(--ik-font-ui);
+}
+:root[data-theme='dark'] .v3s :is(.ik-scroll, .ws-sheet, .ik-jump-note) { color-scheme: dark; }
+.v3s .ws,
+.v3s .ws-sheet {
+  --ws-ink: var(--v3-text);
+  --ws-ink-2: var(--v3-text);
+  --ws-title: var(--v3-text);
+  --ws-soft: var(--v3-subtle);
+  --ws-label: var(--v3-subtle);
+  --ws-eyebrow: var(--v3-accent);
+  --ws-line: var(--v3-line);
+  --ws-card-line: var(--v3-line);
+  --ws-primary: var(--v3-action);
+  --ws-gold: var(--v3-amber);
+}
+
+/* ── The page: V3's width, margins and header ─────────────────────────── */
+.v3s .ik-library,
+.v3s .ws {
+  max-width: 1440px;
+  padding: clamp(24px, 3.3vw, 44px) var(--v3-margin) 44px;
+}
+.v3s .ws-scroll { background: var(--v3-canvas); }
+.v3s .ik-head { margin: 0 0 22px; }
+.v3s .ik-tools { flex-wrap: wrap; justify-content: flex-end; }
+.v3s .ws-top.v3p-head { margin-bottom: 26px; }
+.v3s .ws-top h1.v3p-title {
+  margin: 0;
+  font: 700 calc(34 * var(--v3-px)) / 1.1 var(--ik-font-ui);
+  letter-spacing: -.025em;
+  color: var(--ink); /* the app's headings' colour, as Podcasts' title */
+}
+.v3s .ws-top p.v3p-sub {
+  max-width: none;
+  margin: 8px 0 0;
+  font: 400 calc(16 * var(--v3-px)) / 1.45 var(--ik-font-ui);
+  color: var(--v3-subtle);
+}
+/* Websites' title takes .v3p-title's sizes (its own rule is stronger): narrow, then a phone held sideways. */
+@media (max-width: 760px) {
+  .v3s :is(.ik-head, .ws-top.v3p-head) { flex-direction: column; align-items: stretch; gap: 12px; }
+  .v3s .ik-tools { justify-content: flex-start; }
+  .v3s .ws-top h1.v3p-title { font-size: calc(27 * var(--v3-px)); }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .v3s .ws-top h1.v3p-title { font-size: calc(24 * var(--v3-px)); }
+  .v3s .ws-top p.v3p-sub { margin-top: 2px; font-size: calc(14 * var(--v3-px)); }
+  .v3s :is(.ik-library, .ws) { padding-top: 12px; }
+  .v3s :is(.ik-head, .ws-top.v3p-head) { margin-bottom: 14px; }
+}
+
+/* ── Articles ─────────────────────────────────────────────────────────── */
+.v3s .ik-inoreader { color: var(--v3-text); font-size: calc(15 * var(--v3-px)); }
+.v3s .ik-sync.is-busy svg { animation: ik-spin 900ms linear infinite; }
+.v3s .ik-modes button,
+.v3s .ik-filters button { font-family: var(--ik-font-ui); }
+.v3s .ik-modes button { min-height: 44px; }
+.v3s .ik-modes button::after { inset: 0; }
+/* V3's chips: chosen = the selection's tint and the accent. */
+.v3s .ik-modes button[aria-pressed="true"],
+.v3s .ik-filters button[aria-pressed="true"] { background: var(--v3-selected); border-color: transparent; color: var(--v3-accent); }
+.v3s [aria-pressed="true"] > .ik-count { color: inherit; }
+.v3s .ik-search { border-color: var(--v3-edge); border-radius: var(--v3-small); }
+.v3s .ik-search:focus-within { outline: none; border-color: var(--v3-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--v3-accent) 26%, transparent); }
+.v3s .ik-sort select { border-color: var(--v3-edge); color: var(--v3-text); }
+:root[data-theme='dark'] .v3s .ik-sort select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23C2C3CF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+.v3s :is(.ik-thumb, .ik-card-img) { background: var(--ik-tint), var(--v3-inset); }
+.v3s :is(.ik-row, .ik-card) { border-color: var(--v3-line); }
+@media (hover: hover) {
+  .v3s :is(.ik-row, .ik-card):hover { border-color: var(--v3-edge); box-shadow: none; }
+  .v3s .ik-modes button:not([aria-pressed="true"]):hover,
+  .v3s .ik-filters button:not([aria-pressed="true"]):hover { background: var(--v3-inset); color: var(--v3-text); }
+}
+
+/* ── Websites ─────────────────────────────────────────────────────────── */
+.v3s .ws-search { border-color: var(--v3-edge); border-radius: var(--v3-small); background: var(--v3-panel); box-shadow: none; color: var(--v3-subtle); }
+.v3s .ws-search:focus-within { border-color: var(--v3-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--v3-accent) 26%, transparent); }
+.v3s .ws-search input { color: var(--v3-text); }
+.v3s .ws-search input::placeholder { color: var(--v3-subtle); }
+.v3s .ws-btn { border-color: var(--v3-edge); border-radius: var(--v3-small); background: var(--v3-panel); color: var(--v3-text); box-shadow: none; font-size: calc(14 * var(--v3-px)); font-weight: 650; }
+.v3s .ws-btn.is-primary { border-color: var(--v3-action); background: var(--v3-action); color: #fff; }
+.v3s .ws-btn.is-pinned { border-color: var(--v3-line); background: var(--v3-inset); color: var(--v3-amber); }
+.v3s .ws-btn.is-danger { border-color: #b42318; background: #b42318; color: #fff; }
+@media (hover: hover) {
+  .v3s .ws-btn:not(:disabled):hover { background: var(--v3-inset); box-shadow: none; }
+  .v3s .ws-btn.is-primary:not(:disabled):hover { background: var(--v3-action-hover); border-color: var(--v3-action-hover); }
+  .v3s .ws-btn.is-danger:not(:disabled):hover { background: #912018; }
+}
+.v3s :is(.ws-pin-head, .ws-browse-head, .ws-welcome, .ws-sheet-head) h2 { color: var(--v3-text); }
+.v3s .ws-dot { color: var(--v3-accent); }
+.v3s .ws-mode { border-color: var(--v3-line); background: var(--v3-inset); }
+.v3s .ws-mode button { color: var(--v3-secondary); }
+.v3s .ws-mode button.is-on { background: var(--v3-panel); color: var(--v3-text); box-shadow: 0 1px 4px rgba(0, 0, 0, .12); }
+.v3s .ws-pill { border-color: var(--v3-edge); background: var(--v3-panel); color: var(--v3-secondary); }
+.v3s .ws-pill.is-on { border-color: transparent; background: var(--v3-selected); color: var(--v3-accent); }
+/* The count beside a filter: opaque (a faded count fell to 3.4:1 on the selection), quieter by its colour. */
+.v3s .ws-pill em { opacity: 1; color: var(--v3-subtle); }
+.v3s .ws-pill.is-on em { color: inherit; }
+@media (hover: hover) {
+  .v3s .ws-mode button:not(.is-on):hover { background: color-mix(in srgb, var(--v3-panel) 60%, transparent); }
+  .v3s .ws-pill:not(.is-on):hover { border-color: var(--v3-accent); }
+}
+.v3s .ws-row,
+.v3s .ws-card { border-color: var(--v3-line); background: var(--v3-panel); box-shadow: none; color: var(--v3-text); }
+@media (hover: hover) {
+  .v3s .ws-row:hover { background: var(--v3-panel); border-color: var(--v3-edge); box-shadow: none; }
+  .v3s .ws-card:hover { border-color: var(--v3-edge); box-shadow: none; }
+}
+.v3s .ws-name,
+.v3s .ws-card-head .ws-name { color: var(--v3-text); }
+.v3s .ws-row-desc,
+.v3s .ws-card-desc { color: var(--v3-secondary); }
+.v3s .ws-card-desc.is-none,
+.v3s .ws-card-head > .ws-ic { color: var(--v3-subtle); }
+.v3s :is(.ws-pin, .ws-more-btn) { color: var(--v3-subtle); }
+.v3s .ws-pin.is-on { color: var(--v3-amber); }
+.v3s .ws-pin.is-floating { border-color: var(--v3-line); background: var(--v3-panel); color: var(--v3-secondary); }
+.v3s .ws-pin.is-floating.is-on { background: var(--v3-panel); color: var(--v3-amber); }
+@media (hover: hover) { .v3s :is(.ws-pin, .ws-more-btn):hover { background: var(--v3-inset); color: var(--v3-text); } }
+.v3s .ws-pin-blank { border-color: var(--v3-edge); background: var(--v3-panel); color: var(--v3-secondary); }
+@media (hover: hover) { .v3s .ws-pin-blank:hover { background: var(--v3-inset); border-color: var(--v3-accent); } }
+/* The first site's invitation and the empty search: Podcasts' empty card. */
+.v3s .ws-welcome,
+.v3s .ws-empty { border: 1px solid var(--v3-line); border-radius: var(--v3-radius); background: var(--v3-panel); }
+.v3s .ws-welcome p { color: var(--v3-secondary); }
+.v3s .ws-endnote { border-top-color: var(--v3-line); color: var(--v3-subtle); }
+
+/* The sheets (a site, add or edit, arrange). */
+.v3s .ws-sheet { background: var(--v3-panel); color: var(--v3-text); }
+.v3s .ws-sheet-text { color: var(--v3-secondary); }
+.v3s :is(.ws-sheet-text, .ws-note).is-none { color: var(--v3-subtle); }
+.v3s .ws-label { color: var(--v3-subtle); }
+.v3s .ws-tags span { background: var(--v3-inset); color: var(--v3-secondary); }
+.v3s .ws-note { background: var(--v3-inset); color: var(--v3-secondary); }
+.v3s .ws-ask { background: var(--alert-tint); }
+.v3s .ws-ask p { color: var(--alert); }
+.v3s .ws-form label { color: var(--v3-secondary); }
+.v3s .ws-form :is(input:not([type="checkbox"]), textarea, select),
+.v3s .ws-arrange-find { border-color: var(--v3-edge); border-radius: var(--v3-small); background: var(--v3-panel); color: var(--v3-text); }
+.v3s .ws-form select { background-image: linear-gradient(45deg, transparent 50%, var(--v3-subtle) 50%), linear-gradient(135deg, var(--v3-subtle) 50%, transparent 50%); }
+.v3s .ws-form :is(input, textarea, select):focus,
+.v3s .ws-arrange-find:focus { border-color: var(--v3-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--v3-accent) 26%, transparent); outline: none; }
+.v3s :is(.ws-form, .ws-arrange-find)::placeholder,
+.v3s .ws-form :is(input, textarea)::placeholder { color: var(--v3-subtle); }
+.v3s .ws-status .is-warn { color: var(--alert); }
+.v3s .ws-check input { accent-color: var(--v3-action); }
+.v3s .ws-arrange-row { border-color: var(--v3-line); background: var(--v3-panel); }
+.v3s .ws-arrange-name strong { color: var(--v3-text); }
+
+@media (prefers-reduced-motion: reduce) {
+  .v3s .ik-sync.is-busy svg { animation: none; }
+}

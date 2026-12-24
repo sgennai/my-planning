@@ -4,6 +4,7 @@ import { parseColorVal, DAY_NAMES_SHORT, DAY_NAMES_LONG, CATEGORY_STYLES, MODULE
 import { pad, colorValToBackground } from '../../ui/helpers';
 import { startOfDay, startOfWeek, addDays, isSameDay, toMinutes, formatDateShort, formatRange, blocksForDate, resolvedRoutineForDate, applyElsewhereFilter, plannedMinutesForProject, combinedDayItems, actionStateMap } from '../../helpers/calendar-utils';
 import { BlockPopover } from './BlockPopover';
+import { V3 } from '../../coaching/flag';
 
 // RIGHT NOW BANNER
 // ═════════════════════════════════════════════════════════════
@@ -701,6 +702,16 @@ export function WeekGrid({ routine, overrides, scheduledBlocks, projects, weekSt
       const headerH = header ? header.offsetHeight : 56;
       const viewH = container.clientHeight - headerH;
       container.scrollTop = Math.max(0, nowTop - viewH / 2);
+      // V3.1.1: a short grid (a phone held sideways) centred on now can show no event at all, early or late in
+      // the day: the next one is brought into view, else the day's last.
+      if (!V3) return;
+      const box = container.getBoundingClientRect();
+      const top = Math.max(box.top, header ? header.getBoundingClientRect().bottom : box.top);
+      const items = [...container.querySelectorAll('.cal-item')].map(el => el.getBoundingClientRect());
+      if (!items.length || items.some(r => Math.min(r.bottom, box.bottom) - Math.max(r.top, top) >= Math.min(24, r.height))) return;
+      const ys = items.map(r => r.top - top + container.scrollTop).sort((a, b) => a - b);
+      const nowY = ys.find(y => y >= container.scrollTop) ?? ys[ys.length - 1];
+      container.scrollTop = Math.max(0, nowY - 12);
     });
   }, []);
 

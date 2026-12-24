@@ -65,7 +65,7 @@ export async function startRealWorker({ seed, port = 8790 + Math.floor(Math.rand
     if (sql) { const f = join(dir, 'seed.sql'); writeFileSync(f, sql); run([...d1, '--file', f]); }
     proc = spawn(wrangler, ['dev', '--config', config, '--local', '--ip', '127.0.0.1', '--port', String(port),
       '--persist-to', dir, '--var', `SYNC_SECRET:${PILOT_SYNC_KEY}`, '--inspector-port', String(port + 1000), '--show-interactive-dev-session=false'],
-    { cwd: here, env: isolatedEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
+    { cwd: here, env: isolatedEnv(), stdio: ['ignore', 'pipe', 'pipe'], detached: true });
     let log = '';
     proc.stdout.on('data', d => { log += d; });
     proc.stderr.on('data', d => { log += d; });
@@ -77,7 +77,15 @@ export async function startRealWorker({ seed, port = 8790 + Math.floor(Math.rand
   }
 
   async function down() {
-    if (proc) { proc.kill('SIGTERM'); await new Promise(r => setTimeout(r, 600)); proc = null; }
+    // wrangler dev runs workerd as children: the whole group goes, or workerd keeps the ports and a later server on
+    // them talks to an old Worker.
+    if (proc) {
+      const gone = proc.exitCode === null ? new Promise(r => proc.once('exit', r)) : Promise.resolve();
+      try { process.kill(-proc.pid, 'SIGTERM'); } catch { /* already gone */ }
+      await Promise.race([gone, new Promise(r => setTimeout(r, 3000))]);
+      try { process.kill(-proc.pid, 'SIGKILL'); } catch { /* gone */ }
+      proc = null;
+    }
     if (dir) { rmSync(dir, { recursive: true, force: true }); dir = null; }
   }
 
